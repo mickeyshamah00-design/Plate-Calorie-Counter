@@ -85,6 +85,9 @@ h3{font-size:1.05rem;margin:0}
 .chip.yolk{background:var(--yolk);border-color:var(--yolk);color:#1c1917}
 .meal{border:1.5px solid var(--line);background:var(--card);border-radius:18px;padding:14px;margin-bottom:12px}
 .meal.fresh{border-color:var(--tom)}
+.meal.offline{border-style:dashed;border-color:var(--soft)}
+.qrow{display:grid;grid-template-columns:56px 1fr;gap:10px;align-items:start;padding:8px 0;border-top:1px solid var(--line)}
+.qth{width:56px;height:56px;object-fit:cover;border-radius:10px;background:var(--line);display:grid;place-items:center;color:var(--soft);font-weight:800}
 .mtop{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:start}
 .thumbs{display:flex;gap:4px}
 .thumbs img,.ph{width:64px;height:64px;object-fit:cover;border-radius:12px;background:var(--line);display:block}
@@ -192,6 +195,7 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
   </div></div>
 
   <div class="wrap">
+    <section id="queueWrap" class="hidden" aria-live="polite"></section>
     <section id="pendingWrap" class="hidden" aria-live="polite"></section>
     <section id="regWrap" class="hidden">
       <h2>Your regulars</h2>
@@ -527,7 +531,9 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
       question: e.question ? String(e.question).slice(0, 160) : '',
       drinkSeen: !!e.drinkSeen,
       privacy: Array.isArray(e.privacy) ? e.privacy.map(String).slice(0, 4) : [],
-      anglesTip: e.anglesTip ? String(e.anglesTip).slice(0, 120) : ''
+      anglesTip: e.anglesTip ? String(e.anglesTip).slice(0, 120) : '',
+      // true when depth or height matters and no side view was sent; null when the reply didn't say
+      sideShot: e.sideShot == null ? null : !!e.sideShot
     };
   }
 
@@ -1010,24 +1016,24 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
     async saveMeal(m) {
       m.updatedAt = Date.now();
       upsertLocal('meals', m);
-      if (st.db) await st.db.collection('meals').doc(m.id).set(JSON.parse(JSON.stringify(m)));
+      if (st.db) await dbWrite('meals/' + m.id, 'set', m);
       else persistLocal();
     },
     async deleteMeal(id) {
       st.meals = st.meals.filter(m => m.id !== id); render();
-      if (st.db) await st.db.collection('meals').doc(id).delete(); else persistLocal();
+      if (st.db) await dbWrite('meals/' + id, 'delete'); else persistLocal();
     },
     async saveRef(r) {
       upsertLocal('refs', r);
-      if (st.db) await st.db.collection('refs').doc(r.id).set(JSON.parse(JSON.stringify(r))); else persistLocal();
+      if (st.db) await dbWrite('refs/' + r.id, 'set', r); else persistLocal();
     },
     async deleteRef(id) {
       st.refs = st.refs.filter(r => r.id !== id); render();
-      if (st.db) await st.db.collection('refs').doc(id).delete(); else persistLocal();
+      if (st.db) await dbWrite('refs/' + id, 'delete'); else persistLocal();
     },
     async saveSettings(s) {
       st.settings = s; render();
-      if (st.db) await st.db.doc('settings/main').set(JSON.parse(JSON.stringify(s))); else persistLocal();
+      if (st.db) await dbWrite('settings/main', 'set', s); else persistLocal();
     }
   };
   function upsertLocal(key, obj) {
@@ -1112,6 +1118,7 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
  "drinkSeen": true if a drink is in the photos or text,
  "privacy": short warnings for anything sensitive visible: card numbers, faces, documents, addresses or location clues; [] if none,
  "anglesTip": one short line on which photo angle would help, ONLY if confidence is below 60, else "",
+ "sideShot": true if the food's depth or height changes the estimate (a bowl, a pile, layers, a tall glass, a thick piece) and none of the photos is a side view, else false,
  "changeNote": if a previous estimate is given, one short sentence on what changed and why, else ""}`;
 
   function buildPrompt(o) {
@@ -1159,10 +1166,20 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
     const opts = { modelTier: 'default', cache: false };
     const all = images.concat(refPh.map(x => x.b));
     if (all.length) opts.images = all;
-    const raw = await st.sample.json(prompt, opts);
+    const raw = await withTimeout(st.sample.json(prompt, opts), 90000);
     const n = CT.normalizeEstimate(raw);
     n.changeNote = raw && raw.changeNote ? String(raw.changeNote).slice(0, 200) : '';
     return n;
+  }
+  function withTimeout(p, ms) {
+    return Promise.race([p, new Promise((_, no) => setTimeout(() => { const e = new Error('No answer: the connection may be down.'); e.code = 'timeout'; no(e); }, ms))]);
+  }
+  // A failure caused by having no connection, as opposed to a refusal or a bad photo.
+  function isNetErr(e) {
+    if (navigator.onLine === false) return true;
+    if (!e) return false;
+    if (['network', 'offline', 'timeout', 'unavailable', 'disconnected'].includes(e.code)) return true;
+    return /network|offline|internet|connection|timed? ?out|failed to fetch|load failed|unreachable/i.test(e.message || '');
   }
   function errText(e) {
     if (!e) return 'Something went wrong.';
@@ -1205,6 +1222,12 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
       toast('That photo looks already logged as ' + dupPhoto.meal.name + ' at ' + dupPhoto.meal.time + '.', 'Log anyway', () => logPhotos(files, true));
       return;
     }
+    // No connection: keep the photos on this phone and count them later.
+    const lastQ = queue.items.find(q => q.id === st.lastQueued);
+    if (lastQ && !lastQ.angleOf && lastQ.photos.length && CT.isSameMealBurst(lastQ.ts, now.getTime()) && (navigator.onLine === false || lastQ.status === 'waiting')) {
+      return queue.addPhotos(lastQ, ph);
+    }
+    if (navigator.onLine === false) return queue.add(meal, ph);
     st.pending = { id: meal.id, thumbs: ph.map(p => memUrl(p.keep)), msg: 'Counting your meal…' };
     st.blobs.set(meal.id, ph.map(p => p.model));
     st.lastPhotoAt = now.getTime(); st.lastPhotoMeal = meal.id;
@@ -1217,8 +1240,9 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
       memKeep.set(m.id, ph.map(p => p.keep));
       await finishLog(m, true);
     } catch (e) {
-      st.pending = { id: meal.id, thumbs: st.pending.thumbs, msg: errText(e), failed: true, retry: () => { st.pending = null; logPhotos(files); } };
       st.lastPhotoMeal = null;
+      if (isNetErr(e)) { st.pending = null; st.blobs.delete(meal.id); return queue.add(meal, ph); }
+      st.pending = { id: meal.id, thumbs: st.pending.thumbs, msg: errText(e), failed: true, retry: () => { st.pending = null; logPhotos(files); } };
       render();
     }
   }
@@ -1236,6 +1260,7 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
   }
 
   async function addAngles(meal, ph, auto) {
+    if (navigator.onLine === false) return queue.addAngle(meal, ph);
     const before = meal.kcal;
     st.pending = { id: meal.id, thumbs: ph.map(p => memUrl(p.keep)), msg: 'Adding this angle to ' + meal.name + '…' };
     render();
@@ -1253,6 +1278,7 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
       toast((auto ? 'Added as another angle of ' + m.name : 'Updated ' + m.name) + ' (' + change + ').' + (m.changeNote ? ' ' + m.changeNote : ''),
         auto ? 'Log separately' : null, auto ? () => splitAngle(m, meal, ph) : null);
     } catch (e) {
+      if (isNetErr(e)) { st.pending = null; return queue.addAngle(meal, ph); }
       st.pending = { id: meal.id, thumbs: st.pending.thumbs, msg: errText(e), failed: true };
       render();
     }
@@ -1270,14 +1296,220 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
     const now = new Date();
     const details = $('draft').value.trim();
     const meal = Object.assign(newMealBase(now), { details: [text, details].filter(Boolean).join('\n') });
+    meal.text = text;
+    if (navigator.onLine === false) { $('draft').value = ''; return queue.add(meal, []); }
     st.pending = { id: meal.id, thumbs: [], msg: 'Counting your meal…' }; render();
     try {
       const est = await estimate({ text, details });
       st.pending = null;
+      delete meal.text;
       await finishLog(applyEstimate(meal, est), true);
     } catch (e) {
+      if (isNetErr(e)) { st.pending = null; $('draft').value = ''; return queue.add(meal, []); }
       st.pending = { id: meal.id, thumbs: [], msg: errText(e), failed: true }; render();
     }
+  }
+
+  // ---------- offline: meals waiting to be counted ----------
+  // Photos taken with no connection are kept on this phone (IndexedDB, or localStorage if that
+  // is blocked) with the time they were taken, and counted automatically once it is back.
+  const dataUrl = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(b); });
+  function toBlob(u) {
+    const [head, b64] = String(u).split(','); const bin = atob(b64); const a = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
+    return new Blob([a], { type: (head.match(/data:([^;]+)/) || [])[1] || 'image/jpeg' });
+  }
+  const qdb = {
+    idb: null, mode: null,
+    async open() {
+      if (this.mode) return;
+      try {
+        this.idb = await withTimeout(new Promise((ok, no) => {
+          const r = indexedDB.open('plate-offline', 1);
+          r.onupgradeneeded = () => r.result.createObjectStore('items', { keyPath: 'id' });
+          r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+        }), 3000);
+        this.mode = 'idb';
+      } catch (e) { this.mode = 'ls'; }
+    },
+    tx(kind, fn) { return new Promise((ok, no) => { const t = this.idb.transaction('items', kind); const s = t.objectStore('items'); const r = fn(s); t.oncomplete = () => ok(r && r.result); t.onerror = () => no(t.error); }); },
+    async all() {
+      await this.open();
+      if (this.mode === 'idb') return (await this.tx('readonly', s => s.getAll())) || [];
+      try { return JSON.parse(localStorage.getItem('plate.offline')) || []; } catch (e) { return []; }
+    },
+    async put(item, list) {
+      await this.open();
+      if (this.mode === 'idb') return this.tx('readwrite', s => s.put(item));
+      localStorage.setItem('plate.offline', JSON.stringify(list));   // throws when the phone's storage is full
+    },
+    async del(id, list) {
+      await this.open();
+      if (this.mode === 'idb') return this.tx('readwrite', s => s.delete(id));
+      localStorage.setItem('plate.offline', JSON.stringify(list));
+    }
+  };
+  const queue = {
+    items: [], busy: false, thumbs: new Map(),
+    async load() { this.items = (await qdb.all()).sort((a, b) => a.ts - b.ts); render(); this.drainSoon(); },
+    async save(item) {
+      try { await qdb.put(item, this.items); return true; }
+      catch (e) { toast('Your phone is out of space for offline photos. This meal is kept only until you close Plate.'); return false; }
+    },
+    async add(meal, ph) {
+      const item = { id: meal.id, ts: meal.ts, day: meal.day, time: meal.time, tz: meal.tz, details: meal.details || '', text: meal.text || '',
+        angleOf: meal.angleOf || null, hashes: ph.map(p => p.hash), status: 'waiting', error: '',
+        photos: await Promise.all(ph.map(p => dataUrl(p.model))), keeps: await Promise.all(ph.map(p => dataUrl(p.keep))) };
+      this.items.push(item);
+      if (!item.angleOf && ph.length) st.lastQueued = item.id;
+      await this.save(item);
+      if (!item.angleOf && meal.details) $('draft').value = '';
+      render();
+      const what = item.angleOf ? 'This photo' : 'This meal';
+      toast(navigator.onLine === false ? 'No connection. ' + what + ' is saved on your phone and will be counted automatically when you are back online.'
+        : 'Could not reach Claude. ' + what + ' is saved on your phone and will be counted automatically.', 'Count now', () => this.drain(true));
+      this.drainSoon(30000);
+    },
+    // Extra photos of a meal that is already counted join one waiting item for that meal.
+    addAngle(meal, ph) {
+      const same = this.items.find(q => q.angleOf === meal.id && q.status === 'waiting');
+      return same ? this.addPhotos(same, ph) : this.add(Object.assign(newMealBase(new Date()), { angleOf: meal.id, details: meal.details }), ph);
+    },
+    async addPhotos(item, ph) {
+      item.hashes = item.hashes.concat(ph.map(p => p.hash));
+      item.photos = item.photos.concat(await Promise.all(ph.map(p => dataUrl(p.model))));
+      item.keeps = item.keeps.concat(await Promise.all(ph.map(p => dataUrl(p.keep))));
+      await this.save(item); render();
+      toast('Added as another angle. It will be counted with the rest when you are back online.');
+    },
+    async remove(id) {
+      this.items = this.items.filter(q => q.id !== id); this.thumbs.delete(id);
+      await qdb.del(id, this.items).catch(() => {}); render();
+    },
+    timer: null,
+    drainSoon(ms) { clearTimeout(this.timer); if (this.items.length) this.timer = setTimeout(() => this.drain(), ms || 1500); },
+    // Count waiting meals one at a time, oldest first. Stops at the first connection failure.
+    async drain(manual) {
+      if (this.busy || !this.items.length) return;
+      if (!st.sample) { if (manual) toast('Claude is not available in this view yet.'); return; }
+      if (navigator.onLine === false) { if (manual) toast('Still no connection. These will be counted when you are back online.'); this.drainSoon(30000); return; }
+      this.busy = true; render();
+      const done = [];
+      try {
+        for (const item of this.items.slice()) {
+          if (item.status === 'failed' && !manual) continue;
+          if (st.meals.some(m => m.id === item.id)) { await this.remove(item.id); continue; }
+          try {
+            const blobs = item.photos.map(toBlob), keeps = item.keeps.map(toBlob);
+            const ph = keeps.map((k, i) => ({ keep: k, model: blobs[i], hash: item.hashes[i] }));
+            const target = item.angleOf && st.meals.find(m => m.id === item.angleOf);
+            if (target) {
+              const old = await blobsFor(target);
+              const [est, ids] = await Promise.all([estimate({ blobs: old.concat(blobs), details: target.details, prev: target }), uploadKeep(ph)]);
+              const m = applyEstimate(Object.assign({}, target, { photos: (target.photos || []).concat(ids), photoHashes: (target.photoHashes || []).concat(item.hashes) }), est);
+              st.blobs.set(m.id, old.concat(blobs)); memKeep.set(m.id, (memKeep.get(m.id) || []).concat(keeps));
+              await store.saveMeal(m); done.push(m.name + ' updated (' + fmt(target.kcal) + ' → ' + fmt(m.kcal) + ' kcal)');
+            } else {
+              const [est, ids] = await Promise.all([estimate({ blobs, details: item.details, text: item.text || undefined }), uploadKeep(ph)]);
+              const base = Object.assign(newMealBase(new Date(item.ts)), { id: item.id, details: item.details, photos: ids, photoHashes: item.hashes, offline: true });
+              const m = Object.assign(applyEstimate(base, est), { offline: true });
+              if (blobs.length) { st.blobs.set(m.id, blobs); memKeep.set(m.id, keeps); }
+              await store.saveMeal(m); done.push(m.name + ' ' + fmt(m.kcal) + ' kcal');
+            }
+            await this.remove(item.id);
+          } catch (e) {
+            if (isNetErr(e)) { this.drainSoon(30000); break; }
+            item.status = 'failed'; item.error = errText(e); await this.save(item);
+          }
+        }
+      } finally { this.busy = false; render(); }
+      if (done.length) toast('Counted ' + (done.length === 1 ? 'your offline meal: ' : done.length + ' offline meals: ') + done.join(', ') + '.');
+    },
+    thumb(item) {
+      if (!item.keeps.length) return '';
+      if (!this.thumbs.has(item.id)) this.thumbs.set(item.id, URL.createObjectURL(toBlob(item.keeps[0])));
+      return this.thumbs.get(item.id);
+    }
+  };
+  window.addEventListener('online', () => { queue.drainSoon(1500); outbox.flushSoon(500); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { queue.drainSoon(800); outbox.flushSoon(300); } });
+  setInterval(() => { if (navigator.onLine !== false) { queue.drainSoon(100); outbox.flushSoon(50); } }, 60000);
+  function renderQueue() {
+    const w = $('queueWrap');
+    const n = queue.items.length, ob = outbox.items.length;
+    if (!n && !ob) { w.classList.add('hidden'); w.innerHTML = ''; return; }
+    w.classList.remove('hidden');
+    const head = n ? '<h3 style="margin:0 0 4px">' + (n === 1 ? '1 meal' : n + ' meals') + ' saved on your phone<\/h3><p class="small muted" style="margin:0 0 8px">' +
+      (queue.busy ? '<span class="spin" aria-hidden="true"><\/span> Counting now…' : navigator.onLine === false ? 'No connection. They will be counted automatically when you are back online, at the time you took them.' : 'Waiting to be counted. They will be counted automatically.') + '<\/p>' : '';
+    const rows = queue.items.map(q => '<div class="qrow" data-q="' + esc(q.id) + '">' +
+      (q.keeps.length ? '<img src="' + esc(queue.thumb(q)) + '" alt="" class="qth">' : '<div class="qth none" aria-hidden="true">Aa<\/div>') +
+      '<div><b>' + esc(q.time) + '<\/b> · ' + (q.angleOf ? 'extra photo for ' + esc((st.meals.find(m => m.id === q.angleOf) || {}).name || 'a meal') : q.text ? esc(q.text.slice(0, 60)) : (q.photos.length === 1 ? '1 photo' : q.photos.length + ' photos')) +
+      (q.details && !q.text ? '<div class="small muted">' + esc(q.details.slice(0, 80)) + '<\/div>' : '') +
+      (q.status === 'failed' ? '<div class="small warn">' + esc(q.error) + '<\/div>' : '') +
+      '<div class="row" style="margin-top:6px">' +
+        (!q.angleOf && q.photos.length ? '<button type="button" class="chip" data-qa="side">Add side photo<\/button>' : '') +
+        (q.status === 'failed' ? '<button type="button" class="chip" data-qa="man">Enter numbers<\/button>' : '') +
+        '<button type="button" class="chip" data-qa="del">Remove<\/button><\/div><\/div><\/div>').join('');
+    const foot = '<div class="row" style="margin-top:8px">' + (n && !queue.busy ? '<button type="button" class="btn pri sm" id="qNow">Count now<\/button>' : '') + '<\/div>' +
+      (ob ? '<p class="small muted" style="margin:6px 0 0">' + (ob === 1 ? '1 change' : ob + ' changes') + ' waiting to sync. Saved on this phone until then.<\/p>' : '');
+    w.innerHTML = '<div class="meal offline">' + head + rows + foot + '<\/div>';
+    if ($('qNow')) $('qNow').onclick = () => queue.drain(true);
+  }
+  let queueSide = null;
+  const qSideInput = document.createElement('input');
+  qSideInput.type = 'file'; qSideInput.accept = 'image/*'; qSideInput.setAttribute('capture', 'environment'); qSideInput.className = 'hidden';
+  document.body.append(qSideInput);
+  qSideInput.onchange = async () => {
+    const item = queue.items.find(q => q.id === queueSide); const files = Array.from(qSideInput.files || []); qSideInput.value = '';
+    if (item && files.length) { try { await queue.addPhotos(item, await prepPhotos(files)); } catch (e) { toast(errText(e)); } }
+  };
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-qa]'); if (!b) return;
+    const item = queue.items.find(q => q.id === b.closest('[data-q]').dataset.q); if (!item) return;
+    const a = b.dataset.qa;
+    if (a === 'side') { queueSide = item.id; qSideInput.click(); }
+    else if (a === 'del') { const copy = Object.assign({}, item); await queue.remove(item.id); toast('Removed the saved meal.', 'Undo', async () => { queue.items.push(copy); queue.items.sort((x, y) => x.ts - y.ts); await queue.save(copy); render(); }); }
+    else if (a === 'man') { await queue.remove(item.id); openSheet('sMan'); }
+  });
+
+  // ---------- offline: saves waiting to sync ----------
+  // When the database can't be reached, changes are kept here (newest per document) and sent later.
+  const outbox = {
+    items: (() => { try { return JSON.parse(localStorage.getItem('plate.outbox')) || []; } catch (e) { return []; } })(),
+    persist() { try { localStorage.setItem('plate.outbox', JSON.stringify(this.items)); } catch (e) { /* kept in memory */ } },
+    put(path, op, data) {
+      this.items = this.items.filter(x => x.path !== path).concat([{ path, op, data: data ? JSON.parse(JSON.stringify(data)) : null }]);
+      this.persist(); render(); this.flushSoon(30000);
+    },
+    busy: false, timer: null,
+    flushSoon(ms) { clearTimeout(this.timer); if (this.items.length) this.timer = setTimeout(() => this.flush(), ms || 1000); },
+    async flush() {
+      if (this.busy || !st.db || !this.items.length || navigator.onLine === false) { this.flushSoon(30000); return; }
+      this.busy = true;
+      try {
+        for (const x of this.items.slice()) {
+          try {
+            await withTimeout(x.op === 'delete' ? st.db.doc(x.path).delete() : st.db.doc(x.path).set(x.data), 15000);
+            this.items = this.items.filter(y => y !== x); this.persist();
+          } catch (e) { this.flushSoon(30000); break; }
+        }
+      } finally { this.busy = false; render(); }
+    },
+    // Lay changes that haven't synced yet over what the database sent, so they don't vanish.
+    overlay(col, list) {
+      const pre = col + '/';
+      this.items.filter(x => x.path.startsWith(pre)).forEach(x => {
+        const id = x.path.slice(pre.length); list = list.filter(m => m.id !== id);
+        if (x.op === 'set') list.push(Object.assign({}, x.data, { id }));
+      });
+      return list;
+    }
+  };
+  // One database write: if it fails or hangs, keep it in the outbox instead of losing it.
+  async function dbWrite(path, op, data) {
+    if (navigator.onLine === false || outbox.items.some(x => x.path === path)) return outbox.put(path, op, data);
+    try { await withTimeout(op === 'delete' ? st.db.doc(path).delete() : st.db.doc(path).set(JSON.parse(JSON.stringify(data))), 15000); }
+    catch (e) { if (isNetErr(e)) outbox.put(path, op, data); else throw e; }
   }
 
   async function recount(meal) {
@@ -1327,6 +1559,11 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
     const parts = NUT_LABEL.filter(([k]) => m[k] != null).map(([k, l, u]) => l + ' ' + fmt(m[k]) + u);
     return parts.length ? '<div class="nut">' + esc(parts.join(' · ')) + '<\/div>' : '';
   }
+  // Ask for a side view when the estimate said depth matters and only one photo was sent.
+  function wantsSide(m) {
+    return !!st.sample && st.imagesOK && m.sideShot === true && !m.sideDone && (m.photoHashes || []).length === 1 &&
+      m.source === 'app' && m.day === CT.mealDay(new Date(), st.settings.dayStartHour);
+  }
   function mealHtml(m, open) {
     const range = m.kcalLow != null ? '<span class="muted small">' + fmt(m.kcalLow) + '–' + fmt(m.kcalHigh) + '<\/span>' : '';
     const conf = m.confidence && m.source !== 'import' ? '<span class="pill ' + (m.confidence < 60 ? 'lo' : '') + '">' + confWord(m.confidence) + ' · ' + m.confidence + '%<\/span>' : '';
@@ -1338,13 +1575,14 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
       m.scale ? '<div class="note">Scale from ' + esc(m.scale.ref) + ': ' + esc(m.scale.implied) + (m.scale.quality === 'rough' ? ' <span class="muted">(rough: the item was not beside the plate)<\/span>' : '') + '<\/div>' : '',
       (m.privacy || []).length ? '<div class="note warn">Privacy: ' + m.privacy.map(esc).join('; ') + '. Consider deleting this photo.<\/div>' : '',
       m.question ? '<div class="q">' + esc(m.question) + ' <span class="muted small">Answer below and press Recount.<\/span><\/div>' : '',
-      m.anglesTip && m.confidence < 60 ? '<div class="note muted">Tip: ' + esc(m.anglesTip) + '<\/div>' : '',
+      wantsSide(m) ? '<div class="q side"><b>Add a side photo?<\/b> From above it is hard to see how deep or thick this is. A photo from the side, at about 45 degrees, makes the count more accurate.<div class="row" style="margin-top:8px"><button type="button" class="btn pri sm" data-a="side">Take side photo<\/button><button type="button" class="btn ghost sm" data-a="noside">Skip<\/button><\/div><\/div>'
+        : m.anglesTip && m.confidence < 60 ? '<div class="note muted">Tip: ' + esc(m.anglesTip) + '<\/div>' : '',
       !m.drinkSeen && m.id === st.freshId && m.source !== 'repeat' ? '<div class="row" style="margin-top:8px"><button type="button" class="chip" data-a="drink">Had a drink with it?<\/button><\/div>' : ''
     ].join('');
     const hasAi = !!st.sample;
     return `<article class="meal ${m.id === st.freshId ? 'fresh' : ''}" data-id="${esc(m.id)}">
       <div class="mtop">${thumbsHtml(m)}
-        <div><h3>${esc(m.name)}<\/h3><div class="muted small">${esc(m.time)}${m.source === 'chat' ? ' · logged in chat' : ''}${m.source === 'repeat' ? ' · repeated' : ''}${m.source === 'import' ? ' · imported' : ''}<\/div><div class="row" style="margin-top:4px">${conf}${range}<\/div><\/div>
+        <div><h3>${esc(m.name)}<\/h3><div class="muted small">${esc(m.time)}${m.source === 'chat' ? ' · logged in chat' : ''}${m.source === 'repeat' ? ' · repeated' : ''}${m.source === 'import' ? ' · imported' : ''}${m.offline ? ' · saved offline' : ''}<\/div><div class="row" style="margin-top:4px">${conf}${range}<\/div><\/div>
         <div class="kc">${fmt(m.kcal)}<small>kcal · ${m.protein} g<\/small><\/div>
       <\/div>
       ${nutLine(m)}${items}${notes}
@@ -1440,6 +1678,7 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
     else pace = 'On pace. ' + (p.proteinLeft ? p.proteinLeft + ' g protein still to go.' : 'Protein covered.');
     $('pace').textContent = pace;
 
+    renderQueue();
     // pending
     const pw = $('pendingWrap');
     if (st.pending) {
@@ -1913,6 +2152,8 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
     const a = b.dataset.a;
     if (a === 'recount') { await flushDetails(m.id); recount(st.meals.find(x => x.id === m.id)); }
     else if (a === 'angle') { pendingAngle = m.id; $('gal').value = ''; angleInput.click(); }
+    else if (a === 'side') { pendingAngle = m.id; sideInput.value = ''; sideInput.click(); }
+    else if (a === 'noside') { await store.saveMeal(Object.assign({}, m, { sideDone: true })); }
     else if (a === 'x') { const f = +b.dataset.f; changeMeal(m, CT.scaleMeal(m, f), f === 0.5 ? 'Half portion' : f === 2 ? 'Double portion' : '×' + f); }
     else if (a === 'add') { const it = CT.ADDONS[b.dataset.k]; changeMeal(m, CT.addItem(m, it), 'Added ' + it.name.toLowerCase()); }
     else if (a === 'repeat') repeatMeal(m);
@@ -1949,12 +2190,17 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
   angleInput.type = 'file'; angleInput.accept = 'image/*'; angleInput.multiple = true; angleInput.className = 'hidden';
   document.body.append(angleInput);
   let pendingAngle = null;
-  angleInput.onchange = async () => {
-    const m = st.meals.find(x => x.id === pendingAngle); const files = Array.from(angleInput.files || []);
-    angleInput.value = '';
+  // The side-photo request opens the camera straight away.
+  const sideInput = document.createElement('input');
+  sideInput.type = 'file'; sideInput.accept = 'image/*'; sideInput.setAttribute('capture', 'environment'); sideInput.className = 'hidden';
+  document.body.append(sideInput);
+  sideInput.onchange = () => { angleFiles(Array.from(sideInput.files || [])); sideInput.value = ''; };
+  angleInput.onchange = () => { angleFiles(Array.from(angleInput.files || [])); angleInput.value = ''; };
+  async function angleFiles(files) {
+    const m = st.meals.find(x => x.id === pendingAngle);
     if (!m || !files.length) return;
     try { addAngles(m, await prepPhotos(files), false); } catch (e) { toast(errText(e)); }
-  };
+  }
 
   // ---------- edit ----------
   let editing = null;
@@ -2147,6 +2393,7 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
     route();
     render();
     connect();
+    queue.load();
   }
   document.querySelectorAll('.mic').forEach(b => { b.innerHTML = MIC; });
 
@@ -2164,6 +2411,7 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
       st.sample = s;
       if (s) { try { const l = await s.limits(); st.imagesOK = !!(l && l.images); st.webOK = !!(l && l.webSearch); } catch (e) { st.imagesOK = false; st.webOK = false; } }
       render();
+      queue.drainSoon(2000);
     });
     use('assets').then(a => { st.assets = a; });
     use('dictation').then(d => {
@@ -2178,12 +2426,18 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
     st.db = db;
     let gotMeals = false;
     db.collection('meals').orderBy('ts', 'desc').limit(1000).onSnapshot(snapQ => {
-      st.meals = snapQ.docs.map(d => Object.assign({}, d.data(), { id: d.id }));
+      st.meals = outbox.overlay('meals', snapQ.docs.map(d => Object.assign({}, d.data(), { id: d.id })));
       if (!snapQ.metadata.fromCache) { gotMeals = true; clearTimeout(timer); }
       st.loaded = true; render();
     }, () => { clearTimeout(timer); st.loaded = true; render(); toast('Live updates stopped. Reopen the page to reconnect.'); });
-    db.collection('refs').onSnapshot(q => { st.refs = q.docs.map(d => Object.assign({}, d.data(), { id: d.id })); render(); }, () => {});
-    db.doc('settings/main').onSnapshot(d => { if (d.exists) { st.settings = Object.assign({}, CT.DEFAULT_SETTINGS, d.data()); render(); } }, () => {});
+    db.collection('refs').onSnapshot(q => { st.refs = outbox.overlay('refs', q.docs.map(d => Object.assign({}, d.data(), { id: d.id }))); render(); }, () => {});
+    db.doc('settings/main').onSnapshot(d => {
+      const pend = outbox.items.find(x => x.path === 'settings/main');
+      if (pend) st.settings = Object.assign({}, CT.DEFAULT_SETTINGS, pend.data);
+      else if (d.exists) st.settings = Object.assign({}, CT.DEFAULT_SETTINGS, d.data());
+      render();
+    }, () => {});
+    outbox.flushSoon(2000);
     // Refresh pace and the day boundary once a minute.
     setInterval(render, 60000);
     void gotMeals;

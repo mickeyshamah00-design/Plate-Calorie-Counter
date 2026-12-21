@@ -120,7 +120,9 @@
       question: e.question ? String(e.question).slice(0, 160) : '',
       drinkSeen: !!e.drinkSeen,
       privacy: Array.isArray(e.privacy) ? e.privacy.map(String).slice(0, 4) : [],
-      anglesTip: e.anglesTip ? String(e.anglesTip).slice(0, 120) : ''
+      anglesTip: e.anglesTip ? String(e.anglesTip).slice(0, 120) : '',
+      // true when depth or height matters and no side view was sent; null when the reply didn't say
+      sideShot: e.sideShot == null ? null : !!e.sideShot
     };
   }
 

@@ -85,6 +85,9 @@ Stage 2. Add photo logging:
   the same-photo check, the possible-duplicate banner and the toast with Undo.
 - The full meal card (SPEC §3 Meal card): confidence pill, range, items, notes,
   the always-visible extra-details box. Leave the fix buttons out for now.
+- The side-photo request (SPEC §6 "Side photo for depth").
+- Offline (SPEC §6 Offline): meals waiting on the phone, counted automatically when the
+  connection is back, and the outbox for saves.
 - If Plate.host.canAskAI is false, use the chat hand-off from SPEC §10 instead.
 ```
 
@@ -92,6 +95,8 @@ Stage 2. Add photo logging:
 - [ ] Photograph any meal. It's counted with no confirm step, and the card shows a name, kcal, protein, a confidence pill and the main uncertainty.
 - [ ] Take a second photo of the same plate within 2 minutes: it joins the first meal (still one card) and the numbers update.
 - [ ] Choose the same photo again later: "That photo is already logged as …", with Log anyway.
+- [ ] Photograph a bowl of food from above: the card asks for a side photo. Take it: the meal is recounted and the request goes away. On another meal, Skip hides it.
+- [ ] Turn on airplane mode and photograph a meal: "saved on your phone" appears. Turn airplane mode off: it's counted within a minute, at the time you took it.
 - [ ] Describe it with "2 eggs and toast with butter": it gives a sensible estimate, about 300–400 kcal.
 - [ ] Type "fried in 2 tbsp oil" in Extra details, then describe "chicken breast": the oil is counted.
 - [ ] **No-AI platforms only:** the photo card says to send the photo to the chat and paste the reply.

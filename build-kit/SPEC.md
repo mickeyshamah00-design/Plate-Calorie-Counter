@@ -181,6 +181,7 @@ Every estimate is one call, `Plate.host.askJSON(prompt, images)` (section 10), a
  "question": one short question ONLY if a missing detail could swing the total by more than ~200 kcal, else "",
  "drinkSeen": true|false, "privacy": [short warnings for card numbers, faces, documents, addresses],
  "anglesTip": one line ONLY if confidence < 60, else "",
+ "sideShot": true if depth or height changes the estimate (a bowl, a pile, layers, a tall glass, a thick piece) and no photo is a side view, else false,
  "changeNote": one sentence on what changed, if a previous estimate was given, else ""}
 ```
 
@@ -203,6 +204,7 @@ Clean up the reply before storing it:
 - **Enter numbers:** name, calories and protein, plus an optional "Carbs, fat and more" section. It is logged with confidence 100.
 - **Search foods and Scan barcode:** section 8.
 - **After logging:** toast "Chicken bowl: 640 kcal, 48 g. Today 1,830 kcal." with **Undo**. The new card has a tomato border until the next meal.
+- **Side photo for depth:** when the estimate says `sideShot` and the meal has one photo, today's card shows a yolk box: "**Add a side photo?** From above it is hard to see how deep or thick this is. A photo from the side, at about 45 degrees, makes the count more accurate." with **Take side photo** (opens the camera; the photo is added as another angle and recounted) and **Skip** (saves `sideDone: true`). It replaces the angle tip.
 - **Drink check:** if a fresh photo meal shows no drink, the card offers a chip "Had a drink with it?", which opens Describe it.
 
 ### Fixes, all instant except Recount
@@ -222,6 +224,18 @@ Clean up the reply before storing it:
 - **Delete:** removes the meal, with an Undo toast.
 - **Log again:** a copy of the meal at the current time, tagged "repeated".
 - **Every change offers Undo**, which restores the meal exactly as it was.
+
+### Offline
+- **Meals waiting to be counted.** If there's no connection (`navigator.onLine` is false), or a count fails because of the connection or takes over 90 seconds, keep the meal on the phone instead of failing. Store it in IndexedDB (database `plate-offline`, store `items`), or in `localStorage` key `plate.offline` if IndexedDB is blocked. Each item: `{id, ts, day, time, tz, details, text, angleOf, hashes, photos (data URLs, 1280 px), keeps (data URLs, 720 px), status "waiting"|"failed", error}`.
+  - The meal keeps the time the photo was taken, so it counts toward the right day.
+  - Photos taken within 2 minutes join the same waiting meal. Extra photos of a meal that's already counted join one waiting item for that meal (`angleOf`).
+  - Toast: "No connection. This meal is saved on your phone and will be counted automatically when you are back online." with **Count now**.
+  - A dashed card above Today's meals: "2 meals saved on your phone", a status line, a row per meal (thumbnail, time, number of photos or the description, **Add side photo**, **Remove** with Undo), and **Count now**.
+  - Count them oldest first when the `online` event fires, when the page becomes visible, once a minute, and on load. Stop at the first connection failure. A meal that fails for another reason is marked failed with the reason, **Enter numbers** and **Remove**.
+  - When done: "Counted 2 offline meals: Chicken bowl 640 kcal, …". Counted meals get `offline: true` and the tag "saved offline".
+  - If the phone has no room: "Your phone is out of space for offline photos. This meal is kept only until you close Plate."
+- **Saves waiting to sync.** When a save to the host's storage fails because of the connection or takes over 15 seconds, keep it in an outbox in `localStorage` key `plate.outbox` (newest change per document wins) and send it later on the same triggers. Lay outbox changes over what storage sends, so they don't disappear. The card says "1 change waiting to sync. Saved on this phone until then."
+- Plate can only do this while it's open. If the page has to load from scratch with no connection, the AI app itself may not open.
 
 ## 7. Calculations (all in `Plate.logic`)
 

@@ -85,6 +85,9 @@ h3{font-size:1.05rem;margin:0}
 .chip.yolk{background:var(--yolk);border-color:var(--yolk);color:#1c1917}
 .meal{border:1.5px solid var(--line);background:var(--card);border-radius:18px;padding:14px;margin-bottom:12px}
 .meal.fresh{border-color:var(--tom)}
+.meal.offline{border-style:dashed;border-color:var(--soft)}
+.qrow{display:grid;grid-template-columns:56px 1fr;gap:10px;align-items:start;padding:8px 0;border-top:1px solid var(--line)}
+.qth{width:56px;height:56px;object-fit:cover;border-radius:10px;background:var(--line);display:grid;place-items:center;color:var(--soft);font-weight:800}
 .mtop{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:start}
 .thumbs{display:flex;gap:4px}
 .thumbs img,.ph{width:64px;height:64px;object-fit:cover;border-radius:12px;background:var(--line);display:block}
@@ -192,6 +195,7 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
   </div></div>
 
   <div class="wrap">
+    <section id="queueWrap" class="hidden" aria-live="polite"></section>
     <section id="pendingWrap" class="hidden" aria-live="polite"></section>
     <section id="regWrap" class="hidden">
       <h2>Your regulars</h2>

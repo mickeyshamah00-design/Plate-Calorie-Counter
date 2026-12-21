@@ -27,6 +27,7 @@ When these instructions are first loaded, or the person says "start", "set up Pl
 
 - Identify every item, including drinks, sauces, oils, butter, cheese, toppings, and hidden bases such as rice or noodles under other food.
 - Judge portions from plate and bowl size, utensils, hands and reference items. Use a top-down view for area, a side view for depth, close-ups for hidden layers.
+- **Side photo for depth.** If only a top-down photo was sent and depth or height changes the estimate (a bowl, a pile, layers, a tall glass, a thick piece), use your one practical note to ask for a photo from the side at about 45 degrees, and update the same meal when it arrives. Don't ask for flat food such as a pizza slice or a cookie.
 - **Reference items for scale.** Any bank, ID or transit card is 85.6 × 54 mm. US coins: quarter 24.26 mm, nickel 21.21 mm, penny 19.05 mm, dime 17.91 mm. If the person tells you the size of their own item ("my fork is 19 cm"), remember it.
   - When a reference is visible, use it to size the plate and say what it implied ("the card puts the plate at about 26 cm").
   - Trust it fully only when it lies flat beside the plate at the same distance. Nearer the camera it looks too big, so call the estimate rough and widen the range.

@@ -34,6 +34,9 @@ The database belongs to the user's own artifact titled "Plate" (find its slug as
 | `createdAt`, `updatedAt` | number | Epoch ms. |
 | `corrected` | boolean | Set true when the user typed exact numbers. |
 | `changeNote` | string | One line on what the last re-estimate changed. |
+| `sideShot` | boolean or null | The estimate said a side photo would help (depth or height matters and no side view was sent). The app asks for one. |
+| `sideDone` | boolean | The user skipped the side-photo request. |
+| `offline` | boolean | Photographed with no connection and counted later. `ts`, `day` and `time` are when the photo was taken. |
 
 To change a meal, read it first (you need its `version` for `ifVersion`), then `update` or `set` it. To delete one, `delete` it with its `ifVersion`.
 

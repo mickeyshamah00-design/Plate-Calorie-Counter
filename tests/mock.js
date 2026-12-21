@@ -13,6 +13,11 @@
       static now() { return RealDate.now() + off; }
     };
   }
+  // Network switch for offline tests: __mock.setOnline(false) makes navigator.onLine false and
+  // makes Claude and the db fail the way a dropped connection does.
+  let online = true;
+  Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => online });
+  const netFail = () => { if (!online) throw new TypeError('Failed to fetch'); };
   const docs = new Map(); // path -> data
   const listeners = [];
   const snapDoc = (id, data) => ({ id, exists: data !== undefined, data: () => data, metadata: { fromCache: false, hasPendingWrites: false } });
@@ -30,9 +35,9 @@
   const docRef = path => ({
     id: path.split('/').pop(), path,
     async get() { return snapDoc(this.id, docs.get(path)); },
-    async set(d) { docs.set(path, JSON.parse(JSON.stringify(d))); setTimeout(notify, 0); },
+    async set(d) { netFail(); docs.set(path, JSON.parse(JSON.stringify(d))); setTimeout(notify, 0); },
     async update(d) { docs.set(path, Object.assign({}, docs.get(path), d)); setTimeout(notify, 0); },
-    async delete() { docs.delete(path); setTimeout(notify, 0); },
+    async delete() { netFail(); docs.delete(path); setTimeout(notify, 0); },
     onSnapshot(next) { const l = { kind: 'doc', path, next }; listeners.push(l); setTimeout(notify, 0); return () => listeners.splice(listeners.indexOf(l), 1); }
   });
   const query = (path, order) => ({
@@ -46,8 +51,9 @@
   async function sample(p) { return { text: '' }; }
   sample.limits = async () => ({ images: true, webSearch: true });
   sample.json = async (prompt, opts) => {
-    prompts.push({ prompt, images: (opts && opts.images || []).length, webSearch: !!(opts && opts.webSearch) });
     await new Promise(r => setTimeout(r, 150));
+    netFail();
+    prompts.push({ prompt, images: (opts && opts.images || []).length, webSearch: !!(opts && opts.webSearch) });
     if (/nutrition database/.test(prompt)) {
       if (/big mac/i.test(prompt) && !(opts && opts.webSearch)) return { results: [], sources: [] };
       if (/big mac/i.test(prompt)) return { results: [{ name: 'Big Mac', brand: "McDonald's", serving: '1 sandwich (219 g)', kcal: 590, protein: 25, carbs: 46, fat: 34, fiber: 3, sugar: 9, sodium: 1050, note: '' }],
@@ -79,7 +85,7 @@
       items, kcal, protein, kcalLow: kcal * 0.8, kcalHigh: kcal * 1.25,
       confidence: n >= 2 ? 80 : 55, uncertainty: n >= 2 ? 'Dressing amount' : 'Depth of the bowl is hard to see',
       assumptions: 'Dinner plate about 26 cm', scale: /card/i.test(details) ? { ref: 'Bank, ID or transit card', implied: 'plate about 26 cm across', quality: 'good' } : null,
-      question: '', drinkSeen: false, privacy: [], anglesTip: n < 2 ? 'A 45-degree side shot would show depth.' : '',
+      question: '', drinkSeen: false, privacy: [], sideShot: n === 1, anglesTip: n < 2 ? 'A 45-degree side shot would show depth.' : '',
       changeNote: /Previous estimate/.test(prompt) ? (n >= 2 ? 'The side view showed a deeper bowl.' : 'Added what you described.') : ''
     };
   };
@@ -133,6 +139,7 @@
   }
 
   window.__mock = { docs, prompts, notify,
+    setOnline(v) { online = v; window.dispatchEvent(new Event(v ? 'online' : 'offline')); },
     chatLog(m) { docs.set('meals/' + m.id, m); notify(); } };
   window.claude = {
     use: async name => ({ db, sample, dictation: null, assets: null }[name] || null),
