@@ -1072,6 +1072,8 @@
   };
   let impParsed = null;
   $('bImport').onclick = () => { impParsed = null; $('impText').value = ''; $('impOut').innerHTML = ''; openSheet('sImp'); };
+  // Paste a meal: the same import, for a "PLATE MEAL:" line an AI gave in another chat.
+  $('bPaste').onclick = () => { $('bImport').onclick(); setTimeout(() => $('impText').focus(), 50); };
   $('impPick').onclick = () => { $('impFile').value = ''; $('impFile').click(); };
   $('impFile').onchange = async e => {
     const f = e.target.files && e.target.files[0]; if (!f) return;

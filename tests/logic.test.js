@@ -216,6 +216,16 @@ test('import: a PLATE LOG block from the universal instructions, with its target
   assert.equal(r.settings.kcalTarget, 2800); assert.equal(r.settings.proteinMin, 135); assert.equal(r.settings.proteinMax, 145); assert.equal(r.settings.sodiumMax, 2300);
 });
 
+test('import: PLATE MEAL lines pasted from a chat reply', () => {
+  const reply = 'Logged: Chicken burrito bowl, 640 kcal · 48 g protein\n\nPLATE MEAL: 2026-12-21,13:05,Chicken burrito bowl,640,48,60,18,4,3,800,"no sour cream"\n**PLATE MEAL: 2026-12-21,16:30,Apple,,0,25,0,4,19,0,**';
+  const r = CT.parseImport(reply);
+  assert.equal(r.kind, 'csv'); assert.equal(r.total, 2);
+  assert.equal(r.meals.length, 1); assert.equal(r.skipped, 1);   // the apple has no calories
+  const m = r.meals[0];
+  assert.equal(m.name, 'Chicken burrito bowl'); assert.equal(m.kcal, 640); assert.equal(m.protein, 48);
+  assert.equal(m.sodium, 800); assert.equal(m.details, 'no sour cream'); assert.equal(m.source, 'chat'); assert.equal(m.time, '13:05');
+});
+
 test('regulars and week summary', () => {
   const day = '2026-12-21';
   const meals = [];

@@ -516,6 +516,11 @@
     // A PLATE LOG block from the universal instructions: keep what is between the markers and
     // read the targets from its "# goal=bulk kcal=2800 protein=135-145 …" line.
     let settings = null;
+    // "PLATE MEAL: date,time,name,kcal,…" lines that an AI gives in the chat (build kit hand-off mode).
+    const mealLines = /PLATE LOG/.test(text) ? [] : text.split(/\r?\n/).map(l => l.match(/^\s*[*_`>-]*\s*PLATE MEAL:\s*(.+?)[`*_]*\s*$/)).filter(Boolean).map(x => x[1]);
+    if (mealLines.length) {
+      text = 'Date,Time,Meal,Calories,Protein,Carbs,Fat,Fiber,Sugar,Sodium,Notes\n' + mealLines.join('\n');
+    }
     const block = text.match(/PLATE LOG\s*\n([\s\S]*?)(?:\n\s*END PLATE LOG|$)/);
     if (block) {
       text = block[1];
@@ -543,6 +548,7 @@
       const o = {}; Object.keys(col).forEach(k => { o[k] = r[col[k]]; });
       return importedMeal(o, i);
     });
+    if (mealLines.length) meals.forEach(m => { if (m) m.source = 'chat'; });
     return { kind: 'csv', meals: meals.filter(Boolean), refs: [], settings, skipped: meals.filter(m => !m).length, total: rows.length - 1, columns: Object.keys(col) };
   }
 

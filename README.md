@@ -17,6 +17,16 @@ The `calorie-logger` Claude skill is the matching way to log in chat: send Claud
 
 In this mode the log lives in the chat, so there are no app screens, and how well photos are read depends on the AI.
 
+## Have any AI build its own Plate app
+
+`build-kit/` lets an AI that builds apps (Gemini Canvas, ChatGPT Canvas, Claude and others) build Plate with its screens, connected to that AI, with no API key:
+
+1. Open a new chat in the AI's app builder, and attach `build-kit/SPEC.md` and `build-kit/PLATFORMS.md`.
+2. Send the prompts in `build-kit/BUILD-PROMPTS.md` one at a time, about 10 in all, ticking off the checks after each.
+3. Later, send the upgrade prompt to bring that Plate up to a newer spec, or to add a feature.
+
+Where the AI's apps can't call the AI, Plate uses the chat instead: the chat estimates the meal and gives you a `PLATE MEAL:` line, and you tap **Paste a meal**. `build-kit/PLATFORMS.md` covers each AI.
+
 ## Get the app (Claude)
 
 1. Download `calorie-logger.skill` and add it where you manage skills in Claude.
@@ -42,6 +52,7 @@ Downloading this repository alone can't add an app to your Claude account. Only 
 |---|---|
 | `universal/plate-instructions.md` | Plate as plain instructions for any AI |
 | `universal/plate-instructions-short.txt` | A short version for small custom-instructions boxes |
+| `build-kit/` | Spec, staged build prompts and per-AI notes for building Plate in any AI's app builder |
 | `calorie-logger/SKILL.md` | The skill: logging in chat, estimation rules, and how to set up Plate |
 | `calorie-logger/references/data-model.md` | How meals, references and settings are stored in Plate's database |
 | `calorie-logger/assets/plate.html` | The whole app as one file. This is what the skill installs |
