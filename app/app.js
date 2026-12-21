@@ -119,10 +119,11 @@
   }
   const SCHEMA = `Reply with JSON only, this shape:
 {"name": short meal name,
- "items": [{"name": "...", "portion": "e.g. 1.5 cups / 180 g", "kcal": number, "protein": grams, "carbs": grams, "fat": grams, "fiber": grams, "sugar": grams, "sodium": milligrams}],
+ "items": [{"name": "...", "food": "key from the food table, or empty", "grams": weight eaten in grams, "portion": "e.g. 1.5 cups", "per100": {"kcal","protein","carbs","fat","fiber","sugar","sodium"} ONLY when food is empty, "kcal": your cross-check, "protein": your cross-check}],
+ "checks": {"reference": "beside" if a reference item lies flat beside the plate, "rough" if one is visible but not beside it, else "none"; "sideView": true if any photo shows the food from the side; "label": true if a nutrition label gave the numbers; "mixedDish": true if parts are hidden (stew, casserole, burrito, sauce-covered); "hiddenFat": true if unseen oil, butter, dressing or sauce could add a lot; "portionStated": true if the person gave weights or amounts},
  "kcal": total, "protein": total grams, "carbs": total grams, "fat": total grams, "fiber": total grams, "sugar": total grams, "sodium": total milligrams,
  "kcalLow": number, "kcalHigh": number,
- "confidence": 0-100,
+ "confidence": 0-100 (only used if checks are missing),
  "uncertainty": "the single biggest reason the number could be off",
  "assumptions": "portion assumptions that drive the result, one short sentence, or empty",
  "scale": {"ref": "name of the reference item you used", "implied": "what size it implied, e.g. plate about 26 cm across", "quality": "good" if it lies flat beside the plate at the same distance, else "rough"} or null,
@@ -145,8 +146,14 @@
       '- Extra details from the person override what the photo suggests (real portion, ate half, oil, brand). Take their corrections at face value.',
       '- Use typical restaurant portions for restaurant food, home portions otherwise.',
       '- Give a low–high range that honestly reflects uncertainty.',
+      '- WEIGHT FIRST: for every item, estimate its weight in grams as eaten ("grams"), and set "food" to the closest key from the food table below. Plate calculates the calories and nutrients from the weight and the table, so put your effort into the weight. Use the typical portions in the table as anchors (a tender is about 20 g, a cup of rice about 158 g). Breaded or fried food goes under its fried key, which already includes the oil it soaked up; oil, butter or sauce added on top is its own item.',
+      '- If no key fits, set "food" to "" and give "per100": the values per 100 g from standard references. For a nutrition label, set "food" to "" and convert the label to "per100" using its serving size in grams.',
+      '- Also give your own kcal and protein per item, as a cross-check.',
+      '- Fill in "checks" honestly; Plate works out the confidence score from them.',
       '',
-      'Known reference items:', refBrief()
+      'Known reference items:', refBrief(),
+      '',
+      'Food table (key: food, typical portion):', CT.foodTableText()
     ];
     const regs = regularsBrief();
     if (regs) parts.push('', "This person's regular meals (use their usual portion if this is one):", regs);
@@ -179,7 +186,7 @@
     const all = images.concat(refPh.map(x => x.b));
     if (all.length) opts.images = all;
     const raw = await withTimeout(st.sample.json(prompt, opts), 90000);
-    const n = CT.normalizeEstimate(raw);
+    const n = CT.normalizeEstimate(raw, { photos: images.length, details: !!(o.details && o.details.trim()) });
     n.changeNote = raw && raw.changeNote ? String(raw.changeNote).slice(0, 200) : '';
     return n;
   }
@@ -583,6 +590,10 @@
       '<li><span>' + esc(i.name) + (i.portion ? ' <span class="muted">· ' + esc(i.portion) + '</span>' : '') + '</span><span>' + fmt(i.kcal) + ' kcal · ' + i.protein + ' g</span></li>').join('') + '</ul>' : '';
     const notes = [
       m.uncertainty ? '<div class="note"><b>Main uncertainty:</b> ' + esc(m.uncertainty) + '</div>' : '',
+      (m.confWhy || []).length && m.source !== 'import' ? '<details class="why"><summary>Why ' + m.confidence + '%' + ((m.confRaise || []).length ? ' · how to raise it' : '') + '</summary><ul>' +
+        m.confWhy.map(r => '<li>' + esc(r) + '</li>').join('') + '</ul>' +
+        ((m.confRaise || []).length ? '<div class="small"><b>To raise it next time:</b> ' + m.confRaise.map(esc).join('; ') + '</div>' : '') +
+        (m.gramsFirst ? '<div class="small muted">Weights estimated from the photo; calories from Plate\'s food table (USDA values).</div>' : '') + '</details>' : '',
       m.assumptions ? '<div class="note muted">' + esc(m.assumptions) + '</div>' : '',
       m.scale ? '<div class="note">Scale from ' + esc(m.scale.ref) + ': ' + esc(m.scale.implied) + (m.scale.quality === 'rough' ? ' <span class="muted">(rough: the item was not beside the plate)</span>' : '') + '</div>' : '',
       (m.privacy || []).length ? '<div class="note warn">Privacy: ' + m.privacy.map(esc).join('; ') + '. Consider deleting this photo.</div>' : '',
@@ -1231,7 +1242,7 @@
       // A typed correction is taken at face value: items are scaled to match, the range is dropped.
       const f = m.kcal ? kcal / m.kcal : 1;
       next.items = (m.items || []).map(i => Object.assign({}, i, { kcal: CT.round10(i.kcal * f) }));
-      Object.assign(next, { kcal, protein, kcalLow: null, kcalHigh: null, confidence: 100, uncertainty: '', corrected: true });
+      Object.assign(next, { kcal, protein, kcalLow: null, kcalHigh: null, confidence: 100, uncertainty: '', corrected: true, confWhy: null, confRaise: null });
     }
     const typed = CT.nutrientsOf({ carbs: num('eC'), fat: num('eF'), fiber: num('eFi'), sugar: num('eS'), sodium: num('eNa') });
     if (CT.NUTRIENTS.some(k => typed[k] !== (m[k] == null ? null : m[k]))) Object.assign(next, typed, { corrected: true });

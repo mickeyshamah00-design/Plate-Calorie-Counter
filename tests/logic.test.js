@@ -226,6 +226,54 @@ test('import: PLATE MEAL lines pasted from a chat reply', () => {
   assert.equal(m.sodium, 800); assert.equal(m.details, 'no sour cream'); assert.equal(m.source, 'chat'); assert.equal(m.time, '13:05');
 });
 
+test('grams-first: items take their numbers from the food table or the label, never the AI guess', () => {
+  const e = CT.normalizeEstimate({
+    name: 'Chicken tenders', kcal: 999, protein: 99,       // the AI's own totals are ignored
+    items: [
+      { name: 'Chicken tenders', food: 'chicken_fried', grams: 75, kcal: 150, protein: 10 },
+      { name: 'Honey mustard', food: '', grams: 30, per100: { kcal: 400, protein: 1, carbs: 20, fat: 35, fiber: 0, sugar: 18, sodium: 600 } },
+      { name: 'Mystery side', kcal: 100, protein: 2 }     // no grams: kept as given
+    ],
+    checks: { reference: 'beside', sideView: false, hiddenFat: true }
+  }, { photos: 1, details: false });
+  const [t, h, x] = e.items;
+  assert.equal(t.kcal, 210); assert.equal(t.protein, 14); assert.equal(t.grams, 75); assert.equal(t.food, 'chicken_fried');
+  assert.equal(t.carbs, 11); assert.equal(t.fat, 12); assert.equal(t.sodium, 530);   // 280/19/15/16/700 per 100 g × 0.75
+  assert.equal(t.portion, '75 g');
+  assert.equal(h.kcal, 120); assert.equal(h.fat, 11); assert.equal(h.food, undefined);
+  assert.equal(x.kcal, 100);
+  assert.equal(e.kcal, 430); assert.equal(e.protein, 16);   // sum of items
+  assert.equal(e.gramsFirst, true);
+  // 55 photo + 12 card beside − 8 hidden fat − 5 one food not in the table = 54
+  assert.equal(e.confidence, 54);
+  assert.ok(e.confWhy.some(r => /beside the plate \+12/.test(r)));
+  assert.ok(e.confRaise.some(r => /side photo/.test(r)));
+  assert.ok(e.kcalLow < 430 && e.kcalHigh > 430);
+  // Half halves the grams too.
+  const half = CT.scaleMeal(e, 0.5);
+  assert.equal(half.items[0].grams, 38); assert.equal(half.items[0].portion, '38 g');
+});
+
+test('confidence from checks: labels, side views, stated amounts and the limits', () => {
+  assert.equal(CT.confidenceFrom({ reference: 'beside', sideView: true }, { photos: 2 }, 0).score, 77);
+  assert.equal(CT.confidenceFrom({ label: true }, { photos: 1 }, 0).score, 90);
+  assert.equal(CT.confidenceFrom({ portionStated: true }, { photos: 0 }, 0).score, 60);
+  assert.equal(CT.confidenceFrom({ mixedDish: true, hiddenFat: true }, { photos: 0 }, 2).score, 25);   // floor
+  assert.equal(CT.confidenceFrom({ reference: 'beside', sideView: true, portionStated: true }, { photos: 3 }, 0).score, 92);
+  assert.deepEqual(CT.rangeFor(500, 80), [null, null]);
+  assert.deepEqual(CT.rangeFor(500, 55), [340, 690]);
+  // An old-style reply with no checks keeps its own confidence.
+  assert.equal(CT.normalizeEstimate({ kcal: 500, protein: 30, confidence: 70 }).confidence, 70);
+});
+
+test('food table: every row is sane (calories roughly match the macros)', () => {
+  Object.values(CT.FOODS).forEach(f => {
+    const est = 4 * f.protein + 4 * f.carbs + 9 * f.fat;
+    if (['beer', 'wine'].includes(f.key)) return;   // alcohol calories aren't in the macros
+    assert.ok(Math.abs(est - f.kcal) <= Math.max(25, f.kcal * 0.2), f.key + ': ' + f.kcal + ' kcal vs ' + Math.round(est));
+  });
+});
+
 test('regulars and week summary', () => {
   const day = '2026-12-21';
   const meals = [];

@@ -80,6 +80,8 @@ Stage 2. Add photo logging:
   buttons out for now.
 - The estimate exactly as SPEC §5: the prompt, Plate.host.askJSON, cleaning the reply,
   shrinking photos and the 64-bit photo hash.
+- Grams-first counting with the food table in Appendix A, and confidence worked out from
+  the checks, with the "Why …%" section on the card (SPEC §7.6).
 - The pending card "Counting your meal…" with Try again and Enter numbers on failure.
 - The logging rules in SPEC §6: count straight away, the 2-minute same-meal burst,
   the same-photo check, the possible-duplicate banner and the toast with Undo.
@@ -95,6 +97,8 @@ Stage 2. Add photo logging:
 - [ ] Photograph any meal. It's counted with no confirm step, and the card shows a name, kcal, protein, a confidence pill and the main uncertainty.
 - [ ] Take a second photo of the same plate within 2 minutes: it joins the first meal (still one card) and the numbers update.
 - [ ] Choose the same photo again later: "That photo is already logged as …", with Log anyway.
+- [ ] Open "Why …%" on a photo meal: it lists the points (photo 55, card beside +12, …) and how to raise it. The items show grams.
+- [ ] In the browser console, `Plate.logic.confidenceFrom({reference:'beside', sideView:true}, {photos:2}, 0)` scores 77.
 - [ ] Photograph a bowl of food from above: the card asks for a side photo. Take it: the meal is recounted and the request goes away. On another meal, Skip hides it.
 - [ ] Turn on airplane mode and photograph a meal: "saved on your phone" appears. Turn airplane mode off: it's counted within a minute, at the time you took it.
 - [ ] Describe it with "2 eggs and toast with butter": it gives a sensible estimate, about 300–400 kcal.

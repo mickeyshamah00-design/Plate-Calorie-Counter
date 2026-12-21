@@ -74,17 +74,21 @@
     const details = (prompt.match(/Extra details about the food: (.*)/) || [])[1] || '';
     const desc = (prompt.match(/Description of the meal: (.*)/) || [])[1] || '';
     const n = (prompt.match(/Meal photos attached: (\d+)/) || [])[1] | 0;
-    let items = [{ name: 'Grilled chicken', portion: '150 g', kcal: 248, protein: 46, carbs: 0, fat: 5.4, fiber: 0, sugar: 0, sodium: 110 },
-      { name: 'Salad', portion: '1 bowl', kcal: 120, protein: 3, carbs: 9, fat: 8, fiber: 3, sugar: 4, sodium: 190 }];
+    // Photo estimates answer the grams-first way: a table key and a weight, plus checks.
+    let items = [{ name: 'Grilled chicken', food: 'chicken_breast', grams: 150, portion: '1 breast', kcal: 250, protein: 46 },
+      { name: 'Salad greens', food: 'lettuce', grams: 80, portion: '2 cups', kcal: 10, protein: 1 },
+      { name: 'House dressing', food: '', grams: 30, portion: '2 tbsp', per100: { kcal: 380, protein: 1, carbs: 10, fat: 38, fiber: 0, sugar: 8, sodium: 800 }, kcal: 110, protein: 0 }];
     if (desc) items = [{ name: desc.slice(0, 30), portion: 'as described', kcal: 420, protein: 22, carbs: 40, fat: 18, fiber: 4, sugar: 6, sodium: 640 }];
-    if (/rice/i.test(details)) items.push({ name: 'White rice', portion: '1.5 cups', kcal: 305, protein: 6, carbs: 67, fat: 0.6, fiber: 1, sugar: 0, sodium: 2 });
-    if (/half/i.test(details)) items = items.map(i => { const o = Object.assign({}, i); ['kcal', 'protein', 'carbs', 'fat', 'fiber', 'sugar', 'sodium'].forEach(k => { o[k] = i[k] / 2; }); return o; });
+    if (/rice/i.test(details)) items.push({ name: 'White rice', food: 'rice_white', grams: 240, portion: '1.5 cups', kcal: 310, protein: 6 });
+    if (/half/i.test(details)) items = items.map(i => Object.assign({}, i, i.grams ? { grams: i.grams / 2 } : {}, { kcal: i.kcal / 2, protein: i.protein / 2 }, i.carbs != null ? { carbs: i.carbs / 2, fat: i.fat / 2, fiber: i.fiber / 2, sugar: i.sugar / 2, sodium: i.sodium / 2 } : {}));
     const kcal = items.reduce((s, i) => s + i.kcal, 0), protein = items.reduce((s, i) => s + i.protein, 0);
     return {
       name: desc ? desc.slice(0, 30) : 'Chicken with salad' + (/rice/i.test(details) ? ' and rice' : ''),
       items, kcal, protein, kcalLow: kcal * 0.8, kcalHigh: kcal * 1.25,
       confidence: n >= 2 ? 80 : 55, uncertainty: n >= 2 ? 'Dressing amount' : 'Depth of the bowl is hard to see',
       assumptions: 'Dinner plate about 26 cm', scale: /card/i.test(details) ? { ref: 'Bank, ID or transit card', implied: 'plate about 26 cm across', quality: 'good' } : null,
+      checks: desc ? { reference: 'none', sideView: false, label: false, mixedDish: false, hiddenFat: false, portionStated: false }
+        : { reference: /card/i.test(details) ? 'beside' : 'none', sideView: n >= 2, label: false, mixedDish: false, hiddenFat: true, portionStated: false },
       question: '', drinkSeen: false, privacy: [], sideShot: n === 1, anglesTip: n < 2 ? 'A 45-degree side shot would show depth.' : '',
       changeNote: /Previous estimate/.test(prompt) ? (n >= 2 ? 'The side view showed a deeper bowl.' : 'Added what you described.') : ''
     };

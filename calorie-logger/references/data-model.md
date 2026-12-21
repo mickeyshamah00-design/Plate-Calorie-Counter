@@ -34,6 +34,10 @@ The database belongs to the user's own artifact titled "Plate" (find its slug as
 | `createdAt`, `updatedAt` | number | Epoch ms. |
 | `corrected` | boolean | Set true when the user typed exact numbers. |
 | `changeNote` | string | One line on what the last re-estimate changed. |
+| `items[].grams`, `items[].food` | number, string | Weight eaten and the food-table key it was counted from (grams-first). |
+| `checks` | object | `{reference: "beside"/"rough"/"none", sideView, label, mixedDish, hiddenFat, portionStated}`: what the confidence was worked out from. |
+| `confWhy`, `confRaise` | string[] | The reasons behind the confidence, with points, and up to 2 ways to raise it. |
+| `gramsFirst` | boolean | Calories came from weights and the food table, not a direct guess. |
 | `sideShot` | boolean or null | The estimate said a side photo would help (depth or height matters and no side view was sent). The app asks for one. |
 | `sideDone` | boolean | The user skipped the side-photo request. |
 | `offline` | boolean | Photographed with no connection and counted later. `ts`, `day` and `time` are when the photo was taken. |
