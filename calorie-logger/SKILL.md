@@ -1,6 +1,6 @@
 ---
 name: calorie-logger
-description: Log meals and drinks from photos or text into the user's calorie and protein tracker (the "Plate" app), and keep a running daily total against their target. Use this whenever the user sends a photo of food or a drink, even with no caption (an uncaptioned food photo means "log this"); when they describe something they ate or drank ("had a shawarma and a coke"); when they send text right after a food photo (that is extra detail for the same meal); when they correct or cancel a logged meal ("actually I only ate half", "I didn't eat the yogurt"); or when they ask how many calories or how much protein they have left today, whether they are on pace, or how their week or bulk is going.
+description: Log meals and drinks from photos or text into the user's calorie and protein tracker (the "Plate" app), and keep a running daily total against their target. Use this whenever the user sends a photo of food or a drink, even with no caption (an uncaptioned food photo means "log this"); when they describe something they ate or drank ("had a shawarma and a coke"); when they send text right after a food photo (that is extra detail for the same meal); when they correct or cancel a logged meal ("actually I only ate half", "I didn't eat the yogurt"); or when they ask how many calories or how much protein they have left today, whether they are on pace, or how their week or bulk is going. Also use it when they ask to set up, install or get the Plate app.
 ---
 
 # Calorie logger
@@ -9,11 +9,29 @@ The user tracks calories and protein toward a goal: bulk, cut or maintain. The g
 
 ## Where the log lives
 
-The durable record is the **Plate** artifact: https://claude.ai/artifact/KX5ffnAHk7itJei64Ywea2 (slug `95f7af57-f453-433f-a5ca-7abb794f88af`). It has a database that the app and chat share, so a meal logged here appears in the app on their phone and vice versa. Read `references/data-model.md` before the first read or write in a conversation; it has the exact document shapes.
+The durable record is the user's own **Plate** app: a Claude artifact titled "Plate" with a database that the app and chat share, so a meal logged here appears in the app on their phone and vice versa. Read `references/data-model.md` before the first read or write in a conversation; it has the exact document shapes.
+
+**Find their Plate** once per conversation, before the first read or write: list the user's artifacts with the query "Plate" and take the one titled exactly "Plate" that is the user's own (`mine`), not one shared with them; if there are several, the most recently changed. Use its slug for every database call. Never write to an artifact someone else owns.
+
+**If they have no Plate yet**, or they ask to set it up, install it (below), then carry on with what they asked.
 
 - With the artifacts database tools (`db_query`, `db_list`, `db_get`, `db_write`, or the Artifact tool's `read_db` / `write_db`), read and write there.
 - Read `settings/main` for the current targets and day-start hour (defaults apply if it does not exist).
 - Without those tools, say in one line that you could not reach the tracker, still give the estimate and today's running total from this conversation, and offer a Markdown line they can paste. Never pretend a meal was saved.
+
+### Setting up Plate
+
+The whole app ships with this skill as one file, `assets/plate.html`. Installing it creates a private artifact that only the user can open.
+
+1. **Create the artifact** from that file, titled `Plate` with the icon `chart`. Where a tool publishes from files on disk (`publish_files`), publish `assets/plate.html` as `index.html`; otherwise read the file and send its whole text, unchanged, as the content of a new artifact (`publish_version`). Don't rewrite, shorten or "improve" it: it is a finished, tested app.
+2. **Turn on what it needs**, right after creating it (`declare_capabilities` with the new slug and version). Declare exactly this, since the app depends on every part:
+   `{"db": {"rules": [{"path": "", "read": "owner", "write": "owner"}]}, "sample": {"images": true, "webSearch": true}, "assets": {}, "dictation": {}}`
+   `db` keeps the log, private to the owner; `sample` lets it ask Claude to read photos and search for foods and barcodes; `assets` keeps small copies of meal photos; `dictation` adds the mic buttons.
+3. **Tell the user** in two or three lines: give the link, say it's private to them, and suggest they open it on their phone, add it to their home screen, and set their goal on the Targets tab. The first photo they log will ask permission for Claude to estimate.
+
+If any step is refused (no artifact tools here, or the platform declines), say plainly which step failed and that the app isn't installed. Don't claim it is.
+
+The new Plate starts empty and is connected to no one else's data. To bring in an existing log, the user opens **Targets → Your data → Import data** and chooses a Plate backup (made with **Copy backup** in another Plate) or a CSV export from another calorie app.
 
 ## Workflow for a new meal
 

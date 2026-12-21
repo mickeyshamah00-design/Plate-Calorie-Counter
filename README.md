@@ -1,24 +1,51 @@
-# Plate Calorie Counter: Claude skill
+# Plate Calorie Counter
 
-`calorie-logger` is a Claude skill for logging meals from a photo or a description. It works out calories, protein, carbs, fat, fiber, sugar and sodium, and keeps a running daily total against your target. It saves meals into the **Plate** tracker app (a Claude artifact), so meals logged in chat and in the app show up in both places.
+Plate is a calorie and macro tracker that lives in your own Claude artifacts. Snap a photo of a meal, search a food or scan a barcode, and Claude works out calories, protein, carbs, fat, fiber, sugar and sodium. It logs the meal and updates your day against your targets.
 
-## What it does
+The `calorie-logger` Claude skill is the matching way to log in chat: send Claude a food photo or a sentence and it saves the meal into your Plate.
 
-- Estimates every item in a meal photo, including oils, sauces, drinks and hidden layers such as rice under the food. Several photos of the same meal are counted once.
-- Reads nutrition labels and menus, and looks up barcodes by number.
-- Uses reference items in the photo for scale: a bank or ID card (85.6 × 54 mm), a US quarter, nickel, penny or dime, or your own measured items.
-- Gives honest estimates: calories to the nearest 10, a range when it is unsure, and at most one question, asked only when a missing detail could change the total by more than about 200 kcal.
-- Handles corrections ("I only ate half", "there was rice underneath"), deletions and repeat meals.
-- Tracks pace through the day and gives a weekly summary that follows your goal (bulk, cut or maintain).
+## Get it
 
-## Install
+1. Download `calorie-logger.skill` and add it where you manage skills in Claude.
+2. In a Claude chat that can make artifacts, say **"set up Plate"**.
 
-Download `calorie-logger.skill` and add it where you manage skills in Claude. You can also copy the `calorie-logger/` folder into your skills directory.
+Claude creates Plate as a new artifact in your account. It is private to you and starts with an empty log, connected to nobody else's data. Open it on your phone, add it to your home screen, and set your goal on the **Targets** tab.
 
-## Files
+Downloading this repository alone can't add an app to your Claude account. Only Claude can create an artifact, which is why setup goes through the skill.
 
-- `calorie-logger/SKILL.md`: the skill itself, covering the workflow, estimation rules and reply format
-- `calorie-logger/references/data-model.md`: how meals, references and settings are stored in the Plate app's database
-- `calorie-logger.skill`: the same skill, packaged for installing
+## What Plate does
 
-The skill points to one specific Plate artifact. Only that artifact's owner can read or write its data. To use the skill with your own copy of Plate, change the artifact link and slug in `SKILL.md` and `references/data-model.md`.
+- **One-tap photo logging.** Several photos of the same meal are counted once, and you can add details or recount.
+- **Food search and barcode lookup**, with the source shown.
+- **Calories, protein, carbs, fat, fiber, sugar and sodium**, with daily targets.
+- **A target calculator** for bulking, cutting or maintaining.
+- **Reference items for scale**: a bank or ID card, US coins, or your own measured objects.
+- **A week view** whose colours follow your goal.
+- **Your data:** **Copy backup** saves your whole log as text. **Import data** brings in a Plate backup or a CSV export from another calorie app, with columns such as Date, Time, Meal, Calories, Protein, Carbs and Fat. Meals already in your log are skipped.
+
+## What's in this repository
+
+| Path | What it is |
+|---|---|
+| `calorie-logger/SKILL.md` | The skill: logging in chat, estimation rules, and how to set up Plate |
+| `calorie-logger/references/data-model.md` | How meals, references and settings are stored in Plate's database |
+| `calorie-logger/assets/plate.html` | The whole app as one file. This is what the skill installs |
+| `calorie-logger.skill` | The skill, packaged for installing |
+| `app/` | The app's source: `index.html`, `logic.js` (calculations), `app.js` (screens) |
+| `tools/build_single.py` | Rebuilds `assets/plate.html` from `app/` |
+| `tests/` | Logic tests and a test page that runs the app with a stand-in for Claude |
+
+## Changing the app
+
+Edit the files in `app/`, then run:
+
+```
+python tools/build_single.py
+```
+
+Then repackage `calorie-logger.skill`, a zip of the `calorie-logger/` folder.
+
+To test, serve the repository folder (for example `python -m http.server 8765`) and open:
+
+- `tests/run.html` for the logic tests
+- `tests/harness.html` for the app with a stand-in for Claude. Add `?f=single` to test the one-file build, or `?s=weekmixed` for a sample week.

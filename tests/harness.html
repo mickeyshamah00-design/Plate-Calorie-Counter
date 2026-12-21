@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Plate harness</title></head><body>
+<script>
+// Loads the real page with test stand-ins injected ahead of its scripts.
+// ?f=single loads the one-file build the skill installs (calorie-logger/assets/plate.html).
+const single = new URLSearchParams(location.search).get('f') === 'single';
+fetch(single ? '../calorie-logger/assets/plate.html' : '../app/index.html').then(r => r.text()).then(html => {
+  if (single) html = html.replace('<script>\n/* logic.js */', '<script src="../tests/mock.js"><\/script><script>\n/* logic.js */');
+  else html = html.replace('<head>', '<head><base href="../app/">')
+                  .replace('<script src="logic.js">', '<script src="../tests/mock.js"><\/script><script src="logic.js">');
+  document.open(); document.write(html); document.close();
+});
+</script>
+</body></html>

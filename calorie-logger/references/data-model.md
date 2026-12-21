@@ -1,6 +1,6 @@
 # Plate data model
 
-Artifact slug: `95f7af57-f453-433f-a5ca-7abb794f88af`. Only the owner can read or write (database rule `{path: "", read: "owner", write: "owner"}`), so writes from chat go through as the user.
+The database belongs to the user's own artifact titled "Plate" (find its slug as SKILL.md describes). Only the owner can read or write (database rule `{path: "", read: "owner", write: "owner"}`), so writes from chat go through as the user.
 
 ## `meals/<id>`: one document per meal
 

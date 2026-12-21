@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plate</title>
+<meta name="claude:search" content="A camera-first food tracker for calories, protein, carbs, fat, fiber and sodium. Snap a meal, search a food or scan a barcode and Claude estimates it, logs it and updates the day against your target. A tomato-red phone layout with a big calories-left number, progress bars, a weekly bar chart and a target calculator for bulking, cutting or maintaining. Also called a calorie counter, macro tracker or food diary.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#121110);--ink:light-dark(#1c1917,#f4f1ee);--soft:light-dark(#6b625c,#b3aba4);
+  --line:light-dark(#e8e2dc,#2c2825);--card:light-dark(#faf7f4,#1c1a18);
+  --tom:light-dark(#d8402b,#b9361f);--tomdeep:light-dark(#b02f1d,#8f2816);--yolk:#ffc94a;--ok:light-dark(#1d7a46,#5fd08f);--over:light-dark(#6e3290,#c58ee6);--warn:light-dark(#a3360f,#ff9b73)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{font-size:calc(100% * var(--ts,1));scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.5 Archivo,system-ui,-apple-system,sans-serif;overflow-x:clip}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--yolk);outline-offset:2px}
+.wrap{max-width:760px;margin:0 auto;padding:0 16px}
+header{position:sticky;top:0;z-index:5;background:var(--tom);color:#fff}
+header .wrap{display:flex;align-items:center;gap:12px;min-height:56px}
+.brand{font-weight:800;font-size:1.25rem;letter-spacing:-.01em;margin-right:auto}
+nav{display:flex;gap:2px;overflow-x:auto}
+nav a{color:#fff;text-decoration:none;padding:10px 10px;border-radius:10px;font-weight:600;font-size:.9rem;white-space:nowrap;min-height:44px;display:flex;align-items:center}
+nav a[aria-current=page]{background:rgba(0,0,0,.22)}
+.hero{background:var(--tom);color:#fff;padding:8px 0 22px}
+.big{font-size:clamp(3rem,13vw,4.6rem);font-weight:800;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.sub{opacity:.92;margin-top:4px}
+.bar{height:12px;border-radius:99px;background:rgba(255,255,255,.25);overflow:hidden;margin-top:10px}
+.bar i{display:block;height:100%;background:#fff;border-radius:99px;transition:width .4s}
+.bar.p i{background:var(--yolk)}
+.bar .over{background:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.between{justify-content:space-between}
+.pace{margin-top:12px;font-weight:600;background:rgba(0,0,0,.18);padding:8px 12px;border-radius:12px}
+.capture{background:var(--tomdeep);color:#fff;padding:18px 0 20px}
+.shutter{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:76px;border:0;border-radius:22px;background:#fff;color:#1c1917;font-weight:800;font-size:1.25rem}
+.shutter svg{width:30px;height:30px}
+.shutter:active{transform:scale(.98)}
+.tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.macros{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:12px}
+.mac{background:rgba(0,0,0,.16);border-radius:12px;padding:7px 8px 8px;min-width:0}
+.mac span{display:block;font-size:.72rem;opacity:.92;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mac b{display:block;font-size:1.02rem;line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mac .mb{height:4px;border-radius:99px;background:rgba(255,255,255,.25);margin-top:5px;overflow:hidden}
+.mac .mb i{display:block;height:100%;background:#fff;border-radius:99px}
+.mac.hi .mb i{background:var(--yolk)}
+.nut{font-size:.82rem;color:var(--soft);margin-top:8px;font-variant-numeric:tabular-nums}
+.fres{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;width:100%;text-align:left;padding:10px 12px;border:1.5px solid var(--line);border-radius:14px;background:var(--card);margin-top:8px;min-height:56px;align-items:center}
+.fres b{display:block}
+.fres .kc{font-size:1.05rem}
+.pick{border:1.5px solid var(--tom);border-radius:16px;padding:14px;margin-top:12px;background:var(--card)}
+.step{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;gap:8px;align-items:center;max-width:240px}
+.step input{text-align:center}
+.step button{min-height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);font-size:1.3rem;font-weight:700}
+.src a{color:inherit}
+details.opt summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;font-size:.9rem}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tool{min-height:56px;border:1.5px solid rgba(255,255,255,.55);background:transparent;color:#fff;border-radius:14px;font-weight:600;font-size:.82rem;padding:6px 4px;line-height:1.2}
+.tool:hover{background:rgba(255,255,255,.12)}
+label.lbl{display:block;font-weight:600;font-size:.9rem;margin:14px 0 6px}
+textarea,input[type=text],input[type=search],input[type=number],input[type=date],input[type=time],select{width:100%;font-size:16px;padding:11px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
+.capture textarea{border-color:rgba(255,255,255,.5);background:rgba(0,0,0,.18);color:#fff}
+.capture textarea::placeholder{color:rgba(255,255,255,.7)}
+textarea{min-height:64px;resize:vertical}
+textarea.det{min-height:48px}
+.field{position:relative}
+.mic{position:absolute;right:6px;bottom:6px;width:40px;height:40px;border-radius:10px;border:0;background:rgba(0,0,0,.1);display:none}
+.has-mic .mic{display:block}
+.mic.on{background:var(--yolk);color:#1c1917}
+.field textarea{padding-right:52px}
+main section{padding:20px 0}
+h2{font-size:1.35rem;margin:0 0 12px;letter-spacing:-.01em;line-height:1.15}
+h3{font-size:1.05rem;margin:0}
+.muted{color:var(--soft)}
+.small{font-size:.85rem}
+.btn{min-height:44px;padding:0 16px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);font-weight:600}
+.btn.pri{background:var(--tom);border-color:var(--tom);color:#fff}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn.sm{min-height:40px;padding:0 12px;font-size:.88rem}
+.chip{min-height:40px;padding:0 12px;border-radius:99px;border:1.5px solid var(--line);background:var(--bg);font-weight:600;font-size:.88rem}
+.chip.yolk{background:var(--yolk);border-color:var(--yolk);color:#1c1917}
+.meal{border:1.5px solid var(--line);background:var(--card);border-radius:18px;padding:14px;margin-bottom:12px}
+.meal.fresh{border-color:var(--tom)}
+.mtop{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:start}
+.thumbs{display:flex;gap:4px}
+.thumbs img,.ph{width:64px;height:64px;object-fit:cover;border-radius:12px;background:var(--line);display:block}
+.ph{display:grid;place-items:center;font-size:.72rem;color:var(--soft);text-align:center}
+.kc{font-weight:800;font-size:1.3rem;text-align:right;font-variant-numeric:tabular-nums;line-height:1.1}
+.kc small{display:block;font-weight:600;font-size:.8rem;color:var(--soft)}
+.pill{display:inline-flex;align-items:center;gap:4px;font-size:.78rem;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--line)}
+.pill.lo{background:color-mix(in srgb,var(--yolk) 45%,transparent)}
+.items{margin:10px 0 0;padding:0;list-style:none;font-size:.9rem}
+.items li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:5px 0;border-top:1px dashed var(--line)}
+.items li span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
+.note{font-size:.88rem;margin-top:8px}
+.warn{color:var(--warn);font-weight:600}
+.q{background:color-mix(in srgb,var(--yolk) 35%,transparent);border-radius:12px;padding:8px 12px;margin-top:10px;font-weight:600;font-size:.92rem}
+.slider{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;margin-top:10px}
+input[type=range]{width:100%;height:44px;accent-color:var(--tom)}
+details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;font-size:.9rem;color:var(--soft)}
+.spin{display:inline-block;width:18px;height:18px;border:3px solid var(--line);border-top-color:var(--tom);border-radius:50%;animation:sp 0.8s linear infinite;vertical-align:-3px}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.empty{border:1.5px dashed var(--line);border-radius:18px;padding:22px;text-align:center;color:var(--soft)}
+.week{display:grid;gap:8px}
+.wd{display:grid;grid-template-columns:3.6em minmax(0,1fr) 5.6em;gap:10px;align-items:center;font-size:.9rem;min-height:44px;border:0;background:transparent;padding:0;text-align:left;width:100%}
+.wd .track{height:26px;background:var(--line);border-radius:8px;position:relative;overflow:hidden}
+.wd .fill{position:absolute;inset:0 auto 0 0;background:var(--tom);border-radius:8px}
+.wd .fill.hit{background:var(--ok)}
+.wd .fill.over{background:var(--over)}
+.key{display:inline-block;width:.8em;height:.8em;border-radius:3px;vertical-align:-.05em;margin:0 .25em 0 .1em}
+.wd .goal{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink)}
+.wd b{text-align:right;font-variant-numeric:tabular-nums}
+.wd[aria-pressed=true] .track{outline:2px solid var(--yolk)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:16px 0}
+.stat{background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:12px}
+.stat b{display:block;font-size:1.6rem;line-height:1.1;font-variant-numeric:tabular-nums}
+.refs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.ref{border:1.5px solid var(--line);border-radius:16px;padding:12px;background:var(--card)}
+.ref img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;margin-bottom:8px}
+.form{display:grid;gap:4px;max-width:520px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.check{display:flex;gap:10px;align-items:center;min-height:44px}
+.check input{width:22px;height:22px;accent-color:var(--tom)}
+.sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
+.sheet[hidden]{display:none}
+.sheet>div{background:var(--bg);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:18px 16px 24px}
+@media(min-width:700px){.sheet{align-items:center}.sheet>div{border-radius:22px}}
+.toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:30;background:var(--ink);color:var(--bg);border-radius:14px;padding:10px 12px 10px 16px;display:flex;gap:10px;align-items:center;width:min(560px,calc(100% - 24px));box-shadow:0 6px 24px rgba(0,0,0,.25)}
+.toast[hidden]{display:none}
+.toast span{flex:1}
+.toast button{background:transparent;border:1.5px solid currentColor;color:inherit;border-radius:10px;min-height:40px;padding:0 12px;font-weight:600}
+.banner{border-radius:14px;padding:10px 14px;margin:12px 0;background:color-mix(in srgb,var(--yolk) 30%,transparent);font-size:.9rem}
+.view[hidden]{display:none}
+.reco{background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:16px;max-width:560px}
+.rec{margin-top:16px;border-top:1.5px solid var(--line);padding-top:14px}
+.rec .nums{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.rec .nums div{background:var(--tom);color:#fff;border-radius:14px;padding:12px}
+.rec .nums b{display:block;font-size:clamp(1.3rem,6.5vw,1.7rem);line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rec ul{margin:12px 0;padding-left:1.1em;font-size:.9rem}
+.rec li{margin:3px 0}
+.hidden{display:none!important}
+@media(max-width:420px){.tools{grid-template-columns:repeat(2,minmax(0,1fr))}.brand{font-size:1.1rem}nav a{padding:10px 8px;font-size:.85rem}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="brand">Plate</div>
+  <nav aria-label="Sections">
+    <a href="#today" data-r="today">Today</a>
+    <a href="#week" data-r="week">Week</a>
+    <a href="#refs" data-r="refs">References</a>
+    <a href="#targets" data-r="targets">Targets</a>
+  </nav>
+</div></header>
+
+<main>
+<div class="view" id="v-today">
+  <div class="hero"><div class="wrap">
+    <div class="row between" style="align-items:flex-end">
+      <div><div class="big" id="left">2,800</div><div class="sub" id="leftlbl">kcal left of 2,800</div></div>
+      <div style="text-align:right"><div style="font-size:1.6rem;font-weight:800;line-height:1" id="prot">0 g</div><div class="sub small" id="protlbl">protein of 135–145 g</div></div>
+    </div>
+    <div class="bar" aria-hidden="true"><i id="kbar" style="width:0"></i></div>
+    <div class="bar p" aria-hidden="true"><i id="pbar" style="width:0"></i></div>
+    <div class="macros" id="macros" aria-label="Carbs, fat, fiber and sodium today"></div>
+    <div class="pace" id="pace">Loading your day…</div>
+  </div></div>
+
+  <div class="capture"><div class="wrap">
+    <button class="shutter" id="shutter" type="button" aria-describedby="shuthint">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="4"/></svg>
+      Snap a meal
+    </button>
+    <div class="small" id="shuthint" style="margin-top:6px;opacity:.85">Opens your phone's camera. The meal is counted as soon as you take the photo.</div>
+    <input type="file" id="cam" accept="image/*" capture="environment" class="hidden">
+    <input type="file" id="gal" accept="image/*" multiple class="hidden">
+    <div class="tools">
+      <button class="tool" type="button" id="bFood">Search foods</button>
+      <button class="tool" type="button" id="bBar">Scan barcode</button>
+      <button class="tool" type="button" id="bGal">Choose photos</button>
+      <button class="tool" type="button" id="bDesc">Describe it</button>
+      <button class="tool" type="button" id="bMan">Enter numbers</button>
+      <button class="tool" type="button" id="bRef">Reference picture</button>
+    </div>
+    <label class="lbl" for="draft">Extra details about the food</label>
+    <div class="field"><textarea id="draft" placeholder="Rice underneath, 1 tbsp oil, I ate half…"></textarea><button class="mic" type="button" data-for="draft" aria-label="Speak extra details"></button></div>
+  </div></div>
+
+  <div class="wrap">
+    <section id="pendingWrap" class="hidden" aria-live="polite"></section>
+    <section id="regWrap" class="hidden">
+      <h2>Your regulars</h2>
+      <div class="row" id="regs"></div>
+    </section>
+    <section>
+      <div class="row between"><h2 id="mealsH">Today's meals</h2><span class="muted small" id="sync"></span></div>
+      <div id="meals"></div>
+    </section>
+  </div>
+</div>
+
+<div class="view" id="v-week" hidden><div class="wrap"><section>
+  <h2 id="weekH">This week</h2>
+  <div class="stats" id="wstats"></div>
+  <div class="week" id="wbars"></div>
+  <p class="muted small" id="wkey">Tap a day to see its meals. The line on each bar is your calorie target.</p>
+  <p class="small muted" id="wnut"></p>
+  <div id="dayMeals"></div>
+  <div class="row" style="margin-top:16px"><button class="btn" type="button" id="copyMd">Copy log as Markdown</button><span class="muted small" id="copyMsg"></span></div>
+</section></div></div>
+
+<div class="view" id="v-refs" hidden><div class="wrap"><section>
+  <h2>Reference items for scale</h2>
+  <p>Put one of these flat beside your plate, at the same distance from the camera, and the estimate uses its known size to judge plate size and portions. Longer items work better: a 1 mm slip is about 1% of a card but 6% of a dime.</p>
+  <div class="banner"><b>Keep card numbers out of photos.</b> Use the blank back of a card, or a transit or gym card. Plate warns you if it sees numbers or other sensitive text.</div>
+  <div class="row" style="margin:12px 0"><button class="btn pri" type="button" id="bRef2">Create a reference picture</button></div>
+  <h3 style="margin:16px 0 8px">Yours</h3>
+  <div class="refs" id="myRefs"></div>
+  <h3 style="margin:20px 0 8px">Built in, no measuring needed</h3>
+  <div class="refs" id="stdRefs"></div>
+</section></div></div>
+
+<div class="view" id="v-targets" hidden><div class="wrap"><section>
+  <h2>Targets</h2>
+  <div class="reco">
+  <h3>Get a recommendation</h3>
+  <p class="small muted" style="margin:4px 0 0">Tell Plate about you and your goal. It works out your maintenance calories and suggests a daily target. Nothing is saved as a target until you press Use these targets.</p>
+  <form class="form" id="pform" novalidate>
+    <div class="two">
+      <div><label class="lbl" for="pGoal">Goal</label><select id="pGoal"><option value="bulk">Bulk (gain)</option><option value="maintain">Maintain</option><option value="cut">Cut (lose fat)</option></select></div>
+      <div><label class="lbl" for="pRate">Pace</label><select id="pRate"><option value="gentle">Gentle</option><option value="standard" selected>Standard</option><option value="aggressive">Aggressive</option></select></div>
+    </div>
+    <div class="two">
+      <div><label class="lbl" for="pUnits">Units</label><select id="pUnits"><option value="metric">kg and cm</option><option value="us">lb and ft/in</option></select></div>
+      <div><label class="lbl" for="pSex">Sex (for the formula)</label><select id="pSex"><option value="male">Male</option><option value="female">Female</option></select></div>
+    </div>
+    <div class="two">
+      <div><label class="lbl" for="pAge">Age</label><input type="number" id="pAge" inputmode="numeric" min="13" max="100"></div>
+      <div><label class="lbl" for="pW" id="pWl">Weight (kg)</label><input type="number" id="pW" inputmode="decimal" min="30" max="660" step="0.1"></div>
+    </div>
+    <div class="two">
+      <div id="hMetric"><label class="lbl" for="pHcm">Height (cm)</label><input type="number" id="pHcm" inputmode="numeric" min="120" max="230"></div>
+      <div id="hUs" class="two hidden" style="gap:6px">
+        <div><label class="lbl" for="pFt">Height (ft)</label><input type="number" id="pFt" inputmode="numeric" min="4" max="7"></div>
+        <div><label class="lbl" for="pIn">in</label><input type="number" id="pIn" inputmode="numeric" min="0" max="11.5" step="0.5"></div>
+      </div>
+      <div><label class="lbl" for="pBf">Body fat % (optional)</label><input type="number" id="pBf" inputmode="decimal" min="3" max="60" step="0.5" placeholder="Skip if unsure"></div>
+    </div>
+    <label class="lbl" for="pAct">How active are you</label>
+    <select id="pAct"></select>
+  </form>
+  <div id="recoOut" aria-live="polite"></div>
+  </div>
+  <h3 style="margin-top:28px">Your daily targets</h3>
+  <form class="form" id="tform">
+    <label class="lbl" for="tK">Daily calories</label><input type="number" id="tK" inputmode="numeric" min="800" max="8000" step="10">
+    <div class="two">
+      <div><label class="lbl" for="tPmin">Protein from (g)</label><input type="number" id="tPmin" inputmode="numeric" min="0" max="400"></div>
+      <div><label class="lbl" for="tPmax">Protein to (g)</label><input type="number" id="tPmax" inputmode="numeric" min="0" max="400"></div>
+    </div>
+    <div class="two">
+      <div><label class="lbl" for="tC">Carbs (g)</label><input type="number" id="tC" inputmode="numeric" min="0" max="1500"></div>
+      <div><label class="lbl" for="tF">Fat (g)</label><input type="number" id="tF" inputmode="numeric" min="0" max="500"></div>
+    </div>
+    <div class="two">
+      <div><label class="lbl" for="tFi">Fiber at least (g)</label><input type="number" id="tFi" inputmode="numeric" min="0" max="150"></div>
+      <div><label class="lbl" for="tNa">Sodium at most (mg)</label><input type="number" id="tNa" inputmode="numeric" min="0" max="10000" step="100"></div>
+    </div>
+    <div class="row" style="margin-top:8px"><button class="btn sm" type="button" id="tFill">Work out carbs, fat and fiber from my calories</button></div>
+    <p class="muted small" style="margin:4px 0 0">Fat at 25% of calories, carbs fill the rest after protein, fiber 14 g per 1,000 kcal, sodium under 2,300 mg.</p>
+    <div class="two">
+      <div><label class="lbl" for="tWake">Usually up at</label><select id="tWake"></select></div>
+      <div><label class="lbl" for="tSleep">Usually asleep by</label><select id="tSleep"></select></div>
+    </div>
+    <label class="lbl" for="tDay">A new day starts at</label><select id="tDay"></select>
+    <p class="muted small" style="margin:4px 0 0">Meals eaten after midnight but before this hour count toward the day before.</p>
+    <label class="check"><input type="checkbox" id="tPhotos"> Keep a small copy of each meal photo</label>
+    <p class="muted small" style="margin:0">Off: photos are used for the estimate and then discarded. Recounting then works from your notes and the last estimate only.</p>
+    <label class="lbl" for="tText">Text size</label>
+    <select id="tText"><option value="1">Standard</option><option value="1.15">Large</option><option value="1.3">Extra large</option></select>
+    <div class="row" style="margin-top:16px"><button class="btn pri" type="submit">Save targets</button><span class="muted small" id="tMsg"></span></div>
+  </form>
+  <h3 style="margin-top:28px">Your data</h3>
+  <p class="muted small" style="margin:4px 0 0">Move your log to another Plate, keep a copy, or bring in meals from another calorie app.</p>
+  <div class="row" style="margin-top:10px"><button class="btn" type="button" id="bBackup">Copy backup</button><button class="btn" type="button" id="bImport">Import data</button></div>
+  <p class="muted small" id="dataMsg" aria-live="polite"></p>
+  <label for="bkText" class="hidden">Backup</label><textarea id="bkText" class="hidden" readonly spellcheck="false" style="min-height:96px;font-size:13px"></textarea>
+  <p class="muted small" id="storeNote" style="margin-top:24px"></p>
+</section></div></div>
+</main>
+
+<div class="sheet" id="sDesc" hidden role="dialog" aria-modal="true" aria-labelledby="sDescH"><div>
+  <h2 id="sDescH">Describe what you ate</h2>
+  <form id="fDesc">
+    <div class="field"><textarea id="descText" placeholder="Two eggs scrambled in butter, toast, large latte with whole milk" required></textarea><button class="mic" type="button" data-for="descText" aria-label="Speak the description"></button></div>
+    <p class="muted small">Restaurant menu items, labels you read off the pack and "half of it" all work.</p>
+    <div class="row" style="margin-top:12px"><button class="btn pri" type="submit">Count it</button><button class="btn ghost" type="button" data-close>Cancel</button></div>
+  </form>
+</div></div>
+
+<div class="sheet" id="sFood" hidden role="dialog" aria-modal="true" aria-labelledby="sFoodH"><div>
+  <h2 id="sFoodH">Search foods</h2>
+  <form id="fFood" class="row" style="flex-wrap:nowrap" role="search">
+    <label for="foodQ" class="hidden">Food to search for</label>
+    <input type="search" id="foodQ" placeholder="Banana, Greek yogurt, Big Mac…" autocomplete="off" style="flex:1;width:auto">
+    <button class="btn pri" type="submit">Search</button>
+  </form>
+  <p class="muted small" style="margin:6px 0 0">Meals from your own log show first. Search looks up standard nutrition values; brands and restaurants work too.</p>
+  <div id="foodRes" aria-live="polite"></div>
+  <div class="row" style="margin-top:14px"><button class="btn ghost" type="button" data-close>Close</button></div>
+</div></div>
+
+<div class="sheet" id="sBar" hidden role="dialog" aria-modal="true" aria-labelledby="sBarH"><div>
+  <h2 id="sBarH">Scan a barcode</h2>
+  <p class="small" style="margin-top:0">Take a close, sharp photo of the barcode, filling most of the frame. Plate reads the number and looks the product up online.</p>
+  <input type="file" id="barCam" accept="image/*" capture="environment" class="hidden">
+  <button class="btn pri" type="button" id="barSnap" style="width:100%">Take the barcode photo</button>
+  <form id="fBar" class="form" style="margin-top:6px">
+    <label class="lbl" for="barNum">Or type the number under the bars</label>
+    <div class="row" style="flex-wrap:nowrap"><input type="text" id="barNum" inputmode="numeric" pattern="[0-9 ]*" autocomplete="off" placeholder="e.g. 0 12345 67890 5" style="flex:1;width:auto"><button class="btn" type="submit">Look up</button></div>
+  </form>
+  <div id="barOut" aria-live="polite"></div>
+  <div class="row" style="margin-top:14px"><button class="btn ghost" type="button" data-close>Close</button></div>
+</div></div>
+
+<div class="sheet" id="sImp" hidden role="dialog" aria-modal="true" aria-labelledby="sImpH"><div>
+  <h2 id="sImpH">Import data</h2>
+  <p class="small" style="margin-top:0">Bring in a Plate backup, or meals from another app saved as a CSV spreadsheet with columns such as Date, Time, Meal, Calories, Protein, Carbs and Fat. Meals already in your log are skipped.</p>
+  <input type="file" id="impFile" accept=".json,.csv,.txt,application/json,text/csv,text/plain" class="hidden">
+  <button class="btn pri" type="button" id="impPick" style="width:100%">Choose a file</button>
+  <label class="lbl" for="impText">Or paste it here</label>
+  <textarea id="impText" spellcheck="false" placeholder="Paste a Plate backup or CSV rows, header row first" style="min-height:96px;font-size:14px"></textarea>
+  <div class="row" style="margin-top:8px"><button class="btn" type="button" id="impCheck">Check it</button></div>
+  <div id="impOut" aria-live="polite"></div>
+  <div class="row" style="margin-top:14px"><button class="btn ghost" type="button" data-close>Close</button></div>
+</div></div>
+
+<div class="sheet" id="sMan" hidden role="dialog" aria-modal="true" aria-labelledby="sManH"><div>
+  <h2 id="sManH">Enter numbers</h2>
+  <form id="fMan" class="form">
+    <label class="lbl" for="mName">What was it</label><input type="text" id="mName" required placeholder="Protein bar">
+    <div class="two">
+      <div><label class="lbl" for="mK">Calories</label><input type="number" id="mK" inputmode="numeric" min="0" max="5000" required></div>
+      <div><label class="lbl" for="mP">Protein (g)</label><input type="number" id="mP" inputmode="numeric" min="0" max="400" value="0"></div>
+    </div>
+    <details class="opt"><summary>Carbs, fat and more (optional)</summary>
+      <div class="three">
+        <div><label class="lbl" for="mC">Carbs (g)</label><input type="number" id="mC" inputmode="decimal" min="0" max="1000" step="any"></div>
+        <div><label class="lbl" for="mF">Fat (g)</label><input type="number" id="mF" inputmode="decimal" min="0" max="500" step="any"></div>
+        <div><label class="lbl" for="mFi">Fiber (g)</label><input type="number" id="mFi" inputmode="decimal" min="0" max="200" step="any"></div>
+        <div><label class="lbl" for="mS">Sugar (g)</label><input type="number" id="mS" inputmode="decimal" min="0" max="500" step="any"></div>
+        <div><label class="lbl" for="mNa">Sodium (mg)</label><input type="number" id="mNa" inputmode="numeric" min="0" max="20000"></div>
+      </div>
+    </details>
+    <div class="row" style="margin-top:12px"><button class="btn pri" type="submit">Log it</button><button class="btn ghost" type="button" data-close>Cancel</button></div>
+  </form>
+</div></div>
+
+<div class="sheet" id="sRef" hidden role="dialog" aria-modal="true" aria-labelledby="sRefH"><div>
+  <h2 id="sRefH">Create a reference picture</h2>
+  <p class="small">Photograph the item on its own, name it and measure it once. Use the blank side of any card.</p>
+  <form id="fRef" class="form">
+    <input type="file" id="refFile" accept="image/*" capture="environment" class="hidden">
+    <button class="btn" type="button" id="refPick">Take or choose the photo</button>
+    <img id="refPrev" alt="" class="hidden" style="max-width:100%;border-radius:12px;margin-top:8px">
+    <div id="refWarn" class="warn small"></div>
+    <label class="lbl" for="rName">Name</label><input type="text" id="rName" required placeholder="My fork">
+    <div class="two">
+      <div><label class="lbl" for="rL">Length (mm)</label><input type="number" id="rL" inputmode="decimal" min="5" max="600" step="0.1" required></div>
+      <div><label class="lbl" for="rW">Width (mm, optional)</label><input type="number" id="rW" inputmode="decimal" min="0" max="600" step="0.1"></div>
+    </div>
+    <div class="row" style="margin-top:12px"><button class="btn pri" type="submit">Save reference</button><button class="btn ghost" type="button" data-close>Cancel</button></div>
+  </form>
+</div></div>
+
+<div class="sheet" id="sEdit" hidden role="dialog" aria-modal="true" aria-labelledby="sEditH"><div>
+  <h2 id="sEditH">Edit meal</h2>
+  <form id="fEdit" class="form">
+    <label class="lbl" for="eName">Name</label><input type="text" id="eName" required>
+    <div class="two">
+      <div><label class="lbl" for="eK">Calories</label><input type="number" id="eK" inputmode="numeric" min="0" max="8000" required></div>
+      <div><label class="lbl" for="eP">Protein (g)</label><input type="number" id="eP" inputmode="numeric" min="0" max="500" required></div>
+    </div>
+    <div class="three">
+      <div><label class="lbl" for="eC">Carbs (g)</label><input type="number" id="eC" inputmode="decimal" min="0" max="1000" step="any"></div>
+      <div><label class="lbl" for="eF">Fat (g)</label><input type="number" id="eF" inputmode="decimal" min="0" max="500" step="any"></div>
+      <div><label class="lbl" for="eFi">Fiber (g)</label><input type="number" id="eFi" inputmode="decimal" min="0" max="200" step="any"></div>
+      <div><label class="lbl" for="eS">Sugar (g)</label><input type="number" id="eS" inputmode="decimal" min="0" max="500" step="any"></div>
+      <div><label class="lbl" for="eNa">Sodium (mg)</label><input type="number" id="eNa" inputmode="numeric" min="0" max="20000"></div>
+    </div>
+    <div class="two">
+      <div><label class="lbl" for="eD">Day it counts toward</label><input type="date" id="eD" required></div>
+      <div><label class="lbl" for="eT">Time</label><input type="time" id="eT" required></div>
+    </div>
+    <div class="row" style="margin-top:12px"><button class="btn pri" type="submit">Save</button><button class="btn ghost" type="button" data-close>Cancel</button></div>
+  </form>
+</div></div>
+
+<div class="toast" id="toast" hidden role="status"><span id="toastMsg"></span><button type="button" id="toastAct" class="hidden"></button><button type="button" id="toastX" aria-label="Dismiss">✕</button></div>
+
+<script src="logic.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
