@@ -4,7 +4,20 @@ Plate is a calorie and macro tracker that lives in your own Claude artifacts. Sn
 
 The `calorie-logger` Claude skill is the matching way to log in chat: send Claude a food photo or a sentence and it saves the meal into your Plate.
 
-## Get it
+## Use it with any AI (no app, no API key)
+
+`universal/plate-instructions.md` turns almost any AI assistant into Plate: Muse, ChatGPT, Gemini, Claude, Copilot or others. The AI does the estimating itself, so there's nothing to install and no key to paste.
+
+1. Give the AI the file in whichever way it accepts:
+   - **Attach** it to a chat, or add it to a project or knowledge files if the AI has them.
+   - **Paste** its text into custom instructions.
+   - If the instructions box is small, paste `universal/plate-instructions-short.txt` instead (about 1,200 characters).
+2. Say **"start"**. It asks your goal and stats, suggests targets, and you start sending food photos or descriptions.
+3. Say **"save log"** now and then. It prints your log as a `PLATE LOG` block: keep it in a note, and paste it into a new chat to carry on. The same block imports into the Plate app (Targets → Your data → Import data) and into spreadsheet apps.
+
+In this mode the log lives in the chat, so there are no app screens, and how well photos are read depends on the AI.
+
+## Get the app (Claude)
 
 1. Download `calorie-logger.skill` and add it where you manage skills in Claude.
 2. In a Claude chat that can make artifacts, say **"set up Plate"**.
@@ -27,6 +40,8 @@ Downloading this repository alone can't add an app to your Claude account. Only 
 
 | Path | What it is |
 |---|---|
+| `universal/plate-instructions.md` | Plate as plain instructions for any AI |
+| `universal/plate-instructions-short.txt` | A short version for small custom-instructions boxes |
 | `calorie-logger/SKILL.md` | The skill: logging in chat, estimation rules, and how to set up Plate |
 | `calorie-logger/references/data-model.md` | How meals, references and settings are stored in Plate's database |
 | `calorie-logger/assets/plate.html` | The whole app as one file. This is what the skill installs |

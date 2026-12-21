@@ -920,7 +920,27 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
         .map(r => ({ id: 'imp-ref-' + Math.random().toString(36).slice(2, 9), name: String(r.name).slice(0, 40), lengthMm: num(r.lengthMm), widthMm: num(r.widthMm) || null, kind: 'custom', photo: null, createdAt: Date.now() }));
       return { kind: 'plate', meals: meals.filter(Boolean), refs, settings, skipped: meals.filter(m => !m).length, total: list.length };
     }
-    const rows = parseCsv(text);
+    // A PLATE LOG block from the universal instructions: keep what is between the markers and
+    // read the targets from its "# goal=bulk kcal=2800 protein=135-145 …" line.
+    let settings = null;
+    const block = text.match(/PLATE LOG\s*\n([\s\S]*?)(?:\n\s*END PLATE LOG|$)/);
+    if (block) {
+      text = block[1];
+      const tl = text.match(/^#(.*)$/m);
+      if (tl) {
+        const kv = {}; tl[1].replace(/(\w+)=([^\s]+)/g, (_, k, v) => { kv[k.toLowerCase()] = v; });
+        settings = {};
+        const set = (k, v) => { const n = num(v); if (n != null && n >= 0) settings[k] = n; };
+        set('kcalTarget', kv.kcal); set('carbTarget', kv.carbs); set('fatTarget', kv.fat); set('fiberTarget', kv.fiber); set('sodiumMax', kv.sodium);
+        if (kv.protein) { const [a, b] = kv.protein.split('-'); set('proteinMin', a); set('proteinMax', b || a); }
+        if (!Object.keys(settings).length) settings = null;
+      }
+    }
+    // Skip comment lines and anything above the header row (a title, notes, a "Food log" line).
+    let rows = parseCsv(text.split(/\r?\n/).filter(l => !/^\s*#/.test(l)).join('\n'));
+    const isHead = r => { const h = r.map(x => x.toLowerCase().replace(/\(.*?\)/g, '').replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim()); return h.some(x => COLS.day.includes(x)) && h.some(x => COLS.kcal.includes(x)); };
+    const hi = rows.slice(0, 10).findIndex(isHead);
+    if (hi > 0) rows = rows.slice(hi);
     if (rows.length < 2) return { kind: 'bad', error: 'Need a header row and at least one row of data.', meals: [], refs: [], settings: null, skipped: 0, total: 0 };
     const head = rows[0].map(h => h.toLowerCase().replace(/\(.*?\)/g, '').replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim());
     const col = {};
@@ -930,7 +950,7 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
       const o = {}; Object.keys(col).forEach(k => { o[k] = r[col[k]]; });
       return importedMeal(o, i);
     });
-    return { kind: 'csv', meals: meals.filter(Boolean), refs: [], settings: null, skipped: meals.filter(m => !m).length, total: rows.length - 1, columns: Object.keys(col) };
+    return { kind: 'csv', meals: meals.filter(Boolean), refs: [], settings, skipped: meals.filter(m => !m).length, total: rows.length - 1, columns: Object.keys(col) };
   }
 
   // Leave out meals already in the log: same id, or same day, time, name and calories.

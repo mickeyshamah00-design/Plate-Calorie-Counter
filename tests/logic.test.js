@@ -4,6 +4,10 @@ const test = NODE ? require('node:test') : globalThis.test;
 const assert = NODE ? require('node:assert/strict') : globalThis.assert;
 const CT = NODE ? require('../app/logic.js') : globalThis.CT;
 const S = CT.DEFAULT_SETTINGS;
+// Read a file from the repository root (tests/ is one level down).
+const require_text = NODE
+  ? p => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', p), 'utf8')
+  : p => { const x = new XMLHttpRequest(); x.open('GET', '../' + p, false); x.send(); if (x.status !== 200) throw new Error('could not read ' + p); return x.responseText; };
 
 test('timezone day boundary: 01:30 counts toward the previous day, 04:30 toward today', () => {
   assert.equal(CT.mealDay(new Date(2026, 11, 21, 1, 30), 4), '2026-12-20');
@@ -200,6 +204,16 @@ test('import: a Plate backup round-trips, skips duplicates and drops photos', ()
   assert.equal(CT.newImports([copy, copy], []).length, 1);                     // repeated within the file: once
   assert.equal(CT.parseImport('{"meals": [{"day": "<b>", "kcal": 5}]}').meals.length, 0);
   assert.equal(CT.parseImport('{oops').kind, 'bad');
+});
+
+test('import: a PLATE LOG block from the universal instructions, with its targets line', () => {
+  const md = require_text('universal/plate-instructions.md');
+  const block = md.match(/```\n(PLATE LOG[\s\S]*?END PLATE LOG)\n```/)[1];
+  const r = CT.parseImport('Here is your log:\n\n' + block + '\n\nKeep it somewhere safe.');
+  assert.equal(r.kind, 'csv'); assert.equal(r.meals.length, 3); assert.equal(r.skipped, 0);
+  assert.equal(r.meals[1].name, 'Chicken shawarma plate'); assert.equal(r.meals[1].details, 'extra tahini, half the fries');
+  assert.equal(r.meals[1].sodium, 2100); assert.equal(r.meals[0].time, '08:10');
+  assert.equal(r.settings.kcalTarget, 2800); assert.equal(r.settings.proteinMin, 135); assert.equal(r.settings.proteinMax, 145); assert.equal(r.settings.sodiumMax, 2300);
 });
 
 test('regulars and week summary', () => {
